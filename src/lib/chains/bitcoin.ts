@@ -1,0 +1,138 @@
+import { HDKey } from "@scure/bip32";
+import * as btc from "@scure/btc-signer";
+import { IS_TESTNET, NETWORK } from "../../config/network";
+import type { ChainAdapter, DerivedAccount } from "./types";
+
+const BTC_NET = IS_TESTNET ? btc.TEST_NETWORK : btc.NETWORK;
+const API = NETWORK.BTC.api;
+
+/** Outputs below this are uneconomical to spend; fold them into the fee instead. */
+const DUST_LIMIT = 546n;
+
+// Approximate virtual sizes for native SegWit (P2WPKH) spends.
+const TX_OVERHEAD_VB = 11;
+const INPUT_VB = 68;
+const OUTPUT_VB = 43; // sized for the largest common output (taproot) to stay safe
+
+interface Utxo {
+  txid: string;
+  vout: number;
+  value: number;
+  status: { confirmed: boolean };
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API}${path}`, init);
+  const text = await res.text();
+  if (!res.ok) throw new Error(text || `Bitcoin API error ${res.status}`);
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return text as T;
+  }
+}
+
+const getUtxos = (address: string) => api<Utxo[]>(`/address/${address}/utxo`);
+
+async function feeRate(): Promise<number> {
+  const fees = await api<{ halfHourFee: number }>("/v1/fees/recommended");
+  return Math.max(1, Math.ceil(fees.halfHourFee));
+}
+
+const feeFor = (inputs: number, outputs: number, rate: number) =>
+  BigInt(Math.ceil((TX_OVERHEAD_VB + inputs * INPUT_VB + outputs * OUTPUT_VB) * rate));
+
+const keyOf = (account: DerivedAccount) => account.secret;
+
+export const bitcoin: ChainAdapter = {
+  id: "BTC",
+  name: "Bitcoin",
+  symbol: "BTC",
+  icon: "₿",
+  decimals: 8,
+  gradient: "from-amber-500 to-orange-600",
+  color: "#f59e0b",
+  networkLabel: NETWORK.BTC.label,
+  faucet: NETWORK.BTC.faucet,
+
+  derive(seed, index) {
+    // BIP84 native SegWit (bc1… / tb1…), the default in most modern wallets.
+    const coinType = IS_TESTNET ? 1 : 0;
+    const path = `m/84'/${coinType}'/0'/0/${index}`;
+    const node = HDKey.fromMasterSeed(seed).derive(path);
+    if (!node.privateKey || !node.publicKey) throw new Error("Bitcoin key derivation failed");
+    const { address } = btc.p2wpkh(node.publicKey, BTC_NET);
+    if (!address) throw new Error("Could not build Bitcoin address");
+    return { chain: "BTC", index, path, address, secret: node.privateKey };
+  },
+
+  async getBalance(address) {
+    const utxos = await getUtxos(address);
+    return utxos.reduce((sum, u) => sum + BigInt(u.value), 0n);
+  },
+
+  async quote(account, balance) {
+    const [utxos, rate] = await Promise.all([getUtxos(account.address), feeRate()]);
+    if (utxos.length === 0) return { fee: feeFor(1, 1, rate), maxSendable: 0n };
+    // Sending everything spends every UTXO into a single output (no change).
+    const fee = feeFor(utxos.length, 1, rate);
+    const max = balance - fee;
+    return { fee, maxSendable: max > DUST_LIMIT ? max : 0n };
+  },
+
+  async send(account, to, amount) {
+    if (amount < DUST_LIMIT) throw new Error(`Minimum send is ${DUST_LIMIT} sats`);
+    const [utxos, rate] = await Promise.all([getUtxos(account.address), feeRate()]);
+
+    // Largest-first coin selection.
+    const sorted = [...utxos].sort((a, b) => b.value - a.value);
+    const selected: Utxo[] = [];
+    let total = 0n;
+    let fee = 0n;
+    let change = 0n;
+    for (const utxo of sorted) {
+      selected.push(utxo);
+      total += BigInt(utxo.value);
+      fee = feeFor(selected.length, 2, rate);
+      if (total >= amount + fee) break;
+    }
+    if (total < amount + feeFor(selected.length, 1, rate)) {
+      throw new Error("Insufficient balance to cover amount plus network fee");
+    }
+    change = total - amount - fee;
+    if (change < DUST_LIMIT) {
+      // No change output: whatever is left over goes to the miners.
+      change = 0n;
+      fee = total - amount;
+    }
+
+    const script = btc.OutScript.encode(btc.Address(BTC_NET).decode(account.address));
+    const tx = new btc.Transaction();
+    for (const utxo of selected) {
+      tx.addInput({
+        txid: utxo.txid,
+        index: utxo.vout,
+        witnessUtxo: { script, amount: BigInt(utxo.value) },
+      });
+    }
+    tx.addOutputAddress(to, amount, BTC_NET);
+    if (change > 0n) tx.addOutputAddress(account.address, change, BTC_NET);
+    tx.sign(keyOf(account));
+    tx.finalize();
+
+    const txid = await api<string>("/tx", { method: "POST", body: tx.hex });
+    return { txid: String(txid).trim(), fee };
+  },
+
+  isValidAddress(address) {
+    try {
+      btc.Address(BTC_NET).decode(address);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  explorerTx: NETWORK.BTC.explorerTx,
+  explorerAddress: NETWORK.BTC.explorerAddress,
+};

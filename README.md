@@ -1,54 +1,40 @@
-# React + TypeScript + Vite
+# Spell Chain: Crypto Wallet
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A browser wallet for **Solana, Ethereum and Bitcoin** from a single seed phrase, with an animated UI built with Framer Motion and React Three Fiber.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **One seed phrase, three chains.** Generate a new BIP39 phrase or import an existing one. Accounts are derived with the paths other wallets use:
+  | Chain | Path | Compatible with |
+  | --- | --- | --- |
+  | Solana | `m/44'/501'/{i}'/0'` | Phantom, Solflare |
+  | Ethereum | `m/44'/60'/0'/0/{i}` | MetaMask |
+  | Bitcoin | `m/84'/{0 or 1}'/0'/0/{i}` (native SegWit) | Most modern BTC wallets |
+- **Available balance.** Live balance for each account, refreshed every 20 seconds.
+- **Send.** Address and amount checks, a MAX button that leaves enough for the fee, a review step and an explorer link once it's sent.
+- **Receive.** QR code, copy button, and test-coin faucet links (plus a one-tap Solana devnet airdrop).
+- **Spending balance.** What you can actually spend after the network fee, what's held back for fees, what you've sent in the last 30 days, and a list of recent sends.
+- **Multiple accounts** per chain.
 
-## Expanding the ESLint configuration
+## Networks
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+The app runs on **test networks by default** (Solana devnet, Ethereum Sepolia, Bitcoin testnet4), so no real money is involved. To use mainnet, copy `.env.example` to `.env` and set `VITE_NETWORK=mainnet`.
 
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+You can also point each chain at your own RPC or API with `VITE_SOL_RPC`, `VITE_ETH_RPC` and `VITE_BTC_API`. The public mainnet Solana RPC has strict rate limits, so a provider such as Helius or QuickNode is recommended for mainnet.
+
+## Security notes
+
+- The seed phrase and private keys are kept **in memory only**. They are never written to localStorage or sent anywhere. Reloading the page starts a new wallet unless you import your phrase again.
+- Only public data (transaction IDs, recipient, amount) is stored locally to build the spending history.
+- This is a learning project and has not been audited. Don't hold significant funds in it.
+
+## Development
+
+```bash
+npm install
+npm run dev     # start the dev server
+npm run build   # type-check and build
+npm run lint
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
-```
+Tech: React 19, TypeScript, Vite, Tailwind, Framer Motion, React Three Fiber + drei, `@solana/web3.js`, `ethers`, `@scure/bip32` and `@scure/btc-signer`.

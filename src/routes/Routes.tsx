@@ -1,10 +1,21 @@
+import { lazy, Suspense } from "react";
 import { RouteObject } from "react-router-dom";
 import Layout from "../components/Layout";
 import BlogPreview from "../pages/BlogPreview";
 import BlogPage from "../pages/BlogPage";
 import Home from "../pages/Home";
 import NotFound from "../pages/NotFound";
-import { CryptoLayout } from "../components/CryptoLayout";
+
+// The wallet pulls in the Solana, Ethereum and Bitcoin libraries, so load it only when visited.
+const CryptoLayout = lazy(() =>
+  import("../components/CryptoLayout").then((m) => ({ default: m.CryptoLayout })),
+);
+
+const WalletLoading = () => (
+  <div className="min-h-[60vh] flex items-center justify-center">
+    <div className="w-10 h-10 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin" />
+  </div>
+);
 
 
 const Routes = () => {
@@ -22,7 +33,9 @@ const Routes = () => {
       path: "/wallet",
       element: (
         <Layout>
-          <CryptoLayout />
+          <Suspense fallback={<WalletLoading />}>
+            <CryptoLayout />
+          </Suspense>
         </Layout>
       ),
     },
