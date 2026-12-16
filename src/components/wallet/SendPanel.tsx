@@ -159,7 +159,7 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 flex gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
-              Blockchain transfers can't be reversed. Check the address before you confirm.
+              Blockchain transfers can&apos;t be reversed. Check the address before you confirm.
             </p>
             {error && <p className="text-sm text-red-600 dark:text-red-400 break-words">{error}</p>}
             <div className="flex gap-3">

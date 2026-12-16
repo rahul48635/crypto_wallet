@@ -113,7 +113,7 @@ export function BalanceHero(props: Props) {
                   className="mt-2 text-sm bg-black/20 rounded-lg px-3 py-2"
                   title={error}
                 >
-                  Couldn't reach the {chain.name} network. Retrying automatically, or tap refresh.
+                  Couldn&apos;t reach the {chain.name} network. Retrying automatically, or tap refresh.
                 </motion.p>
               )}
             </AnimatePresence>

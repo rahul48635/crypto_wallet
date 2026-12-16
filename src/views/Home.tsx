@@ -1,9 +1,9 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Link } from "react-router-dom"
+import Link from "next/link"
 import { motion, useReducedMotion } from "framer-motion"
-import { LazyHeroCoins } from "../components/three/LazyScenes"
+import { LazyHeroCoins } from "@/components/three/LazyScenes"
 import {
   ArrowRight,
   TrendingUp,
@@ -61,14 +61,13 @@ const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.12 } } }
 
 export default function HomePage() {
   const reducedMotion = useReducedMotion() ?? false
-  const [currentTime, setCurrentTime] = useState(new Date())
+  // Starts empty so the server-rendered HTML matches the first browser render; the clock fills in after hydration.
+  const [currentTime, setCurrentTime] = useState<Date | null>(null)
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date())
-    }, 1000)
-
-
+    const tick = () => setCurrentTime(new Date())
+    tick()
+    const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
   }, [])
 
@@ -100,7 +99,7 @@ export default function HomePage() {
               </motion.p>
               <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-4">
                 <Link
-                  to="/wallet"
+                  href="/wallet"
                   className="px-6 py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors flex items-center justify-center space-x-2"
                 >
                   <span>Go to Wallet</span>
@@ -124,7 +123,7 @@ export default function HomePage() {
               <div className="relative bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-200 dark:border-gray-700 p-6 md:p-8">
                 <div className="flex justify-between items-center mb-6">
                   <h3 className="text-lg font-semibold">Portfolio Value</h3>
-                  <div className="text-sm text-gray-500 dark:text-gray-400">{currentTime.toLocaleTimeString()}</div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">{currentTime?.toLocaleTimeString() ?? "\u00a0"}</div>
                 </div>
                 <div className="mb-6">
                   <div className="text-3xl font-bold">$12,345.67</div>
@@ -288,7 +287,7 @@ export default function HomePage() {
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link
-                  to="/wallet"
+                  href="/wallet"
                   className="px-6 py-3 rounded-lg bg-white text-blue-600 font-medium hover:bg-gray-100 transition-colors flex items-center justify-center space-x-2"
                 >
                   <span>Go to Wallet</span>

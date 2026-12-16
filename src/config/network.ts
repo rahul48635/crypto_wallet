@@ -3,26 +3,27 @@
  *
  * The wallet runs on test networks by default (Solana devnet, Ethereum Sepolia,
  * Bitcoin testnet4) so nobody loses real funds while trying it out.
- * Set VITE_NETWORK=mainnet in `.env` to switch every chain to mainnet.
- * RPC endpoints can be overridden with VITE_SOL_RPC, VITE_ETH_RPC and VITE_BTC_API.
+ * Set NEXT_PUBLIC_NETWORK=mainnet in `.env.local` to switch every chain to mainnet.
+ * RPC endpoints can be overridden with NEXT_PUBLIC_SOL_RPC, NEXT_PUBLIC_ETH_RPC and NEXT_PUBLIC_BTC_API.
+ *
+ * Next.js only inlines `process.env.NEXT_PUBLIC_*` when each variable is written out in full,
+ * so every variable is read by name below rather than through a dynamic lookup.
  */
 export type NetworkMode = "testnet" | "mainnet";
 
 export const NETWORK_MODE: NetworkMode =
-  import.meta.env.VITE_NETWORK === "mainnet" ? "mainnet" : "testnet";
+  process.env.NEXT_PUBLIC_NETWORK === "mainnet" ? "mainnet" : "testnet";
 
 export const IS_TESTNET = NETWORK_MODE === "testnet";
 
-const env = (key: string): string | undefined => {
-  const value = import.meta.env[key];
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-};
+const env = (value: string | undefined): string | undefined =>
+  typeof value === "string" && value.trim() ? value.trim() : undefined;
 
 export const NETWORK = {
   SOL: {
     label: IS_TESTNET ? "Devnet" : "Mainnet",
     rpc:
-      env("VITE_SOL_RPC") ??
+      env(process.env.NEXT_PUBLIC_SOL_RPC) ??
       (IS_TESTNET ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com"),
     explorerTx: (sig: string) =>
       `https://explorer.solana.com/tx/${sig}${IS_TESTNET ? "?cluster=devnet" : ""}`,
@@ -34,7 +35,7 @@ export const NETWORK = {
     label: IS_TESTNET ? "Sepolia" : "Mainnet",
     chainId: IS_TESTNET ? 11155111 : 1,
     rpc:
-      env("VITE_ETH_RPC") ??
+      env(process.env.NEXT_PUBLIC_ETH_RPC) ??
       (IS_TESTNET
         ? "https://ethereum-sepolia-rpc.publicnode.com"
         : "https://ethereum-rpc.publicnode.com"),
@@ -49,7 +50,7 @@ export const NETWORK = {
   BTC: {
     label: IS_TESTNET ? "Testnet4" : "Mainnet",
     api:
-      env("VITE_BTC_API") ??
+      env(process.env.NEXT_PUBLIC_BTC_API) ??
       (IS_TESTNET ? "https://mempool.space/testnet4/api" : "https://mempool.space/api"),
     explorerTx: (txid: string) =>
       `https://mempool.space/${IS_TESTNET ? "testnet4/" : ""}tx/${txid}`,

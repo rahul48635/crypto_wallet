@@ -18,9 +18,9 @@ A browser wallet for **Solana, Ethereum and Bitcoin** from a single seed phrase,
 
 ## Networks
 
-The app runs on **test networks by default** (Solana devnet, Ethereum Sepolia, Bitcoin testnet4), so no real money is involved. To use mainnet, copy `.env.example` to `.env` and set `VITE_NETWORK=mainnet`.
+The app runs on **test networks by default** (Solana devnet, Ethereum Sepolia, Bitcoin testnet4), so no real money is involved. To use mainnet, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_NETWORK=mainnet`.
 
-You can also point each chain at your own RPC or API with `VITE_SOL_RPC`, `VITE_ETH_RPC` and `VITE_BTC_API`. The public mainnet Solana RPC has strict rate limits, so a provider such as Helius or QuickNode is recommended for mainnet.
+You can also point each chain at your own RPC or API with `NEXT_PUBLIC_SOL_RPC`, `NEXT_PUBLIC_ETH_RPC` and `NEXT_PUBLIC_BTC_API`. The public mainnet Solana RPC has strict rate limits, so a provider such as Helius or QuickNode is recommended for mainnet.
 
 ## Security notes
 
@@ -32,9 +32,18 @@ You can also point each chain at your own RPC or API with `VITE_SOL_RPC`, `VITE_
 
 ```bash
 npm install
-npm run dev     # start the dev server
+npm run dev     # start the dev server on http://localhost:3000
 npm run build   # type-check and build
+npm start       # serve the production build
 npm run lint
 ```
 
-Tech: React 19, TypeScript, Vite, Tailwind, Framer Motion, React Three Fiber + drei, `@solana/web3.js`, `ethers`, `@scure/bip32` and `@scure/btc-signer`.
+Tech: Next.js 16 (App Router), React 19, TypeScript, Tailwind, Framer Motion, React Three Fiber + drei, `@solana/web3.js`, `ethers`, `@scure/bip32` and `@scure/btc-signer`.
+
+## Project layout
+
+- `src/app/`: Next.js routes (`/`, `/wallet`, `/blogs`, `/blogs/[blogId]`) and the root layout with the navbar, footer and seed phrase provider.
+- `src/views/`: the page components each route renders.
+- `src/components/`, `src/hooks/`, `src/lib/`: wallet UI, hooks and chain logic.
+
+The wallet page renders in the browser only, so the seed phrase and keys are never created on the server.
