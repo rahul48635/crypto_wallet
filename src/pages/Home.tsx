@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react"
 import { Link } from "react-router-dom"
+import { motion, useReducedMotion } from "framer-motion"
+import { LazyHeroCoins } from "../components/three/LazyScenes"
 import {
   ArrowRight,
   TrendingUp,
@@ -12,8 +14,21 @@ import {
   EclipseIcon as Ethereum,
 } from "lucide-react"
 
+// Static placeholder figures for the landing page (not live market data).
 const cryptoData = [
-  
+  {
+    id: "bitcoin",
+    name: "Bitcoin",
+    symbol: "BTC",
+    price: 97250.4,
+    change: 2.1,
+    link: "https://coinmarketcap.com/currencies/bitcoin/",
+    icon: (
+      <div className="w-8 h-8 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 flex items-center justify-center text-white font-bold">
+        ₿
+      </div>
+    ),
+  },
   {
     id: "ethereum",
     name: "Ethereum",
@@ -38,7 +53,14 @@ const cryptoData = [
   },
 ]
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 28 },
+  show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 200, damping: 24 } },
+}
+const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.12 } } }
+
 export default function HomePage() {
+  const reducedMotion = useReducedMotion() ?? false
   const [currentTime, setCurrentTime] = useState(new Date())
 
   useEffect(() => {
@@ -63,20 +85,20 @@ export default function HomePage() {
       <main>
         <section className="container mx-auto px-4 py-16 md:py-24">
           <div className="grid md:grid-cols-2 gap-8 items-center">
-            <div className="space-y-6">
-              <div className="inline-block px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 text-sm font-medium">
+            <motion.div className="space-y-6" variants={stagger} initial="hidden" animate="show">
+              <motion.div variants={fadeUp} className="inline-block px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 text-sm font-medium">
                 Secure Crypto Management
-              </div>
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight">
+              </motion.div>
+              <motion.h1 variants={fadeUp} className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight">
                 Your Gateway to the{" "}
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">
                   Crypto World
                 </span>
-              </h1>
-              <p className="text-lg text-gray-600 dark:text-gray-300">
-                Manage, trade, and grow your cryptocurrency portfolio with our secure and intuitive wallet platform.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4">
+              </motion.h1>
+              <motion.p variants={fadeUp} className="text-lg text-gray-600 dark:text-gray-300">
+                Manage, trade, and grow your cryptocurrency portfolio with our secure and intuitive wallet platform. Solana, Ethereum and Bitcoin in one place.
+              </motion.p>
+              <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-4">
                 <Link
                   to="/wallet"
                   className="px-6 py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors flex items-center justify-center space-x-2"
@@ -87,9 +109,17 @@ export default function HomePage() {
                 <button className="px-6 py-3 rounded-lg border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors">
                   Learn More
                 </button>
+              </motion.div>
+            </motion.div>
+            <motion.div
+              className="relative"
+              initial={{ opacity: 0, scale: 0.92, rotate: 2 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              transition={{ type: "spring", stiffness: 120, damping: 18, delay: 0.2 }}
+            >
+              <div className="h-52 md:h-64 -mb-6 relative z-10">
+                <LazyHeroCoins reducedMotion={reducedMotion} />
               </div>
-            </div>
-            <div className="relative">
               <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-3xl blur-3xl"></div>
               <div className="relative bg-white dark:bg-gray-800 rounded-3xl shadow-xl border border-gray-200 dark:border-gray-700 p-6 md:p-8">
                 <div className="flex justify-between items-center mb-6">
@@ -104,8 +134,18 @@ export default function HomePage() {
                   </div>
                 </div>
                 <div className="space-y-4">
-                  {cryptoData.map((crypto) => (
-                    <a href={crypto.link} target="_blank" rel="noopener noreferrer" className="block" key={crypto.id}>
+                  {cryptoData.map((crypto, i) => (
+                    <motion.a
+                      href={crypto.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block"
+                      key={crypto.id}
+                      initial={{ opacity: 0, x: 24 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.5 + i * 0.1 }}
+                      whileHover={{ x: 4 }}
+                    >
 
                     <div
                       key={crypto.id}
@@ -124,11 +164,11 @@ export default function HomePage() {
                         </div>
                       </div>
                     </div>
-                      </a>
+                      </motion.a>
                   ))}
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </section>
 
@@ -140,8 +180,14 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8">
-            <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg border border-gray-200 dark:border-gray-700">
+          <motion.div
+            className="grid md:grid-cols-3 gap-8"
+            variants={stagger}
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true, amount: 0.3 }}
+          >
+            <motion.div variants={fadeUp} whileHover={{ y: -6 }} className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg border border-gray-200 dark:border-gray-700">
               <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center mb-4">
                 <Shield className="w-6 h-6 text-blue-600 dark:text-blue-400" />
               </div>
@@ -149,9 +195,9 @@ export default function HomePage() {
               <p className="text-gray-600 dark:text-gray-300">
                 Your assets are protected with industry-leading security measures and encryption protocols.
               </p>
-            </div>
+            </motion.div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg border border-gray-200 dark:border-gray-700">
+            <motion.div variants={fadeUp} whileHover={{ y: -6 }} className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg border border-gray-200 dark:border-gray-700">
               <div className="w-12 h-12 rounded-lg bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center mb-4">
                 <Zap className="w-6 h-6 text-purple-600 dark:text-purple-400" />
               </div>
@@ -159,9 +205,9 @@ export default function HomePage() {
               <p className="text-gray-600 dark:text-gray-300">
                 Execute trades instantly with our high-performance trading engine and low latency connections.
               </p>
-            </div>
+            </motion.div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg border border-gray-200 dark:border-gray-700">
+            <motion.div variants={fadeUp} whileHover={{ y: -6 }} className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg border border-gray-200 dark:border-gray-700">
               <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/50 flex items-center justify-center mb-4">
                 <TrendingUp className="w-6 h-6 text-green-600 dark:text-green-400" />
               </div>
@@ -169,8 +215,8 @@ export default function HomePage() {
               <p className="text-gray-600 dark:text-gray-300">
                 Make informed decisions with real-time market data, charts, and personalized insights.
               </p>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         </section>
 
         <section className="bg-gray-50 dark:bg-gray-800/50 py-16 md:py-24">
@@ -228,7 +274,13 @@ export default function HomePage() {
         </section>
 
         <section className="container mx-auto px-4 py-16 md:py-24">
-          <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-3xl p-8 md:p-12">
+          <motion.div
+            className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-3xl p-8 md:p-12"
+            initial={{ opacity: 0, y: 40, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ type: "spring", stiffness: 140, damping: 20 }}
+          >
             <div className="max-w-3xl mx-auto text-center text-white">
               <h2 className="text-3xl md:text-4xl font-bold mb-4">Ready to Start Your Crypto Journey?</h2>
               <p className="text-lg mb-8 opacity-90">
@@ -247,7 +299,7 @@ export default function HomePage() {
                 </button>
               </div>
             </div>
-          </div>
+          </motion.div>
         </section>
       </main>
 
