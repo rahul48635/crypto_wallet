@@ -1,3 +1,5 @@
+"use client";
+
 import { createContext, useCallback, useContext, useState, ReactNode } from "react";
 import { generateMnemonic, validateMnemonic } from "bip39";
 
@@ -23,7 +25,10 @@ export const useMnemonic = () => {
  * starts a fresh wallet unless the user imports their phrase again.
  */
 export const MnemonicProvider = ({ children }: { children: ReactNode }) => {
-  const [mnemonic, setMnemonic] = useState<string>(() => generateMnemonic());
+  // Only generate the phrase in the browser, so no secret is ever created during server rendering.
+  const [mnemonic, setMnemonic] = useState<string>(() =>
+    typeof window === "undefined" ? "" : generateMnemonic(),
+  );
 
   const regenerateMnemonic = useCallback(() => setMnemonic(generateMnemonic()), []);
 

@@ -1,16 +1,9 @@
-import React, { ReactNode, useEffect } from "react";
-import Navbar from "./navbar/Navbar";
-import Footer from "./Footer";
+import Script from "next/script";
 
-interface LayoutProps {
-  children: ReactNode;
-}
-
-const Layout: React.FC<LayoutProps> = ({ children }) => {
-  
-  useEffect(() => {
-    const script = document.createElement("script");
-    script.innerHTML = `
+/** Loads the Chatbase support widget once the page is interactive. */
+const ChatbaseScript = () => (
+  <Script id="chatbase-init" strategy="afterInteractive">
+    {`
       (function(){
         if(!window.chatbase || window.chatbase("getState")!=="initialized"){
           window.chatbase=(...arguments)=>{
@@ -37,18 +30,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           window.addEventListener("load",onLoad)
         }
       })();
-    `;
-    document.body.appendChild(script);
-  }, []);
+    `}
+  </Script>
+);
 
-  return (
-    <div className="w-full flex flex-col items-center justify-between min-h-screen overflow-hidden">
-      <Navbar />
-      {children}
-      <Footer />
-    </div>
-  );
-};
-
-export default Layout;
-
+export default ChatbaseScript;

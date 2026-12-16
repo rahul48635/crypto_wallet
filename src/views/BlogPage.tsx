@@ -1,7 +1,9 @@
+"use client";
+
 import React, { useEffect } from "react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import { FaPen } from "react-icons/fa";
-import { blogs } from "../constants";
+import { blogs } from "@/constants";
 import { motion } from "framer-motion";
 
 type Blog = {
@@ -35,7 +37,7 @@ const BlogPage: React.FC = () => {
             className="bg-gray-100 p-6 rounded-lg shadow-lg transform hover:scale-95 transition-all duration-500 ease-in-out neumorphism"
           >
             <Link
-              to={`/blogs/${blog.id}`}
+              href={`/blogs/${blog.id}`}
               className="text-xl font-semibold text-blue-700 hover:text-yellow-950"
             >
               <h2 className="montserrat-1">{blog.title}</h2>

@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import { Frown } from "lucide-react";
 
 const NotFound = () => {
@@ -7,10 +7,10 @@ const NotFound = () => {
       <Frown className="text-blue-600 w-20 h-20 mb-4" />
       <h1 className="text-4xl font-bold mb-2">404 - Page Not Found</h1>
       <p className="mb-6 text-center max-w-md">
-        Oops! The page you're looking for doesn't exist or has been moved.
+        Oops! The page you&apos;re looking for doesn&apos;t exist or has been moved.
       </p>
       <Link
-        to="/"
+        href="/"
         className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition"
       >
         Go Home

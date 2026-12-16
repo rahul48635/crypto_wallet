@@ -119,7 +119,7 @@ export function SeedPhraseCard() {
                   animate={{ x: [6, -6, 4, 0] }}
                   className="text-sm text-red-600 dark:text-red-400"
                 >
-                  That isn't a valid seed phrase. Check the words and their order.
+                  That isn&apos;t a valid seed phrase. Check the words and their order.
                 </motion.p>
               )}
               <button

@@ -1,6 +1,8 @@
+"use client";
+
 import React, { useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { blogs } from "../constants"; 
+import { useParams, useRouter } from "next/navigation";
+import { blogs } from "@/constants";
 import { FaArrowLeft } from "react-icons/fa";
 import { motion } from "framer-motion";
 
@@ -15,7 +17,7 @@ type Blog = {
 
 const BlogPreview: React.FC = () => {
   const { blogId } = useParams<{ blogId: string }>();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const blog = blogs.find((b: Blog) => b.id === parseInt(blogId || "", 10));
 
@@ -37,7 +39,7 @@ const BlogPreview: React.FC = () => {
       transition={{ duration: 1 }}
     >
       <button
-        onClick={() => navigate("/blogs")}
+        onClick={() => router.push("/blogs")}
         className="text-blue-700 mb-6 flex items-center space-x-2 hover:text-yellow-400 transition-all duration-300"
       >
         <FaArrowLeft />
