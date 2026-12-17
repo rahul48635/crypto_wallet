@@ -1,22 +1,18 @@
 import Link from "next/link";
-import { Frown } from "lucide-react";
+import { ArrowLeft, Compass } from "lucide-react";
 
-const NotFound = () => {
+export default function NotFound() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 px-4 w-full bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 text-gray-900 dark:text-gray-100">
-      <Frown className="text-blue-600 w-20 h-20 mb-4" />
-      <h1 className="text-4xl font-bold mb-2">404 - Page Not Found</h1>
-      <p className="mb-6 text-center max-w-md">
-        Oops! The page you&apos;re looking for doesn&apos;t exist or has been moved.
-      </p>
-      <Link
-        href="/"
-        className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition"
-      >
-        Go Home
+    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-5 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03]">
+        <Compass className="h-5 w-5 text-brass-300" />
+      </span>
+      <p className="mt-6 font-mono text-xs text-zinc-500">404</p>
+      <h1 className="mt-2 font-serif text-4xl tracking-tight text-zinc-50">Nothing to guard here.</h1>
+      <p className="mt-3 text-sm text-zinc-500">The page you&apos;re after doesn&apos;t exist or has moved.</p>
+      <Link href="/" className="btn-primary mt-8">
+        <ArrowLeft className="h-4 w-4" /> Back home
       </Link>
-    </div>
+    </main>
   );
-};
-
-export default NotFound;
+}

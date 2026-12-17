@@ -9,7 +9,7 @@ import {
 import { derivePath } from "ed25519-hd-key";
 import { bytesToHex } from "./bytes";
 import { NETWORK, IS_TESTNET } from "../../config/network";
-import type { ChainAdapter, DerivedAccount } from "./types";
+import type { ActivityItem, ChainAdapter, DerivedAccount } from "./types";
 
 const connection = new Connection(NETWORK.SOL.rpc, "confirmed");
 
@@ -75,6 +75,32 @@ export const solana: ChainAdapter = {
     } catch {
       return false;
     }
+  },
+
+  async getActivity(address) {
+    const owner = new PublicKey(address);
+    const sigs = await connection.getSignaturesForAddress(owner, { limit: 10 });
+    if (sigs.length === 0) return [];
+    const txs = await connection.getTransactions(
+      sigs.map((s) => s.signature),
+      { maxSupportedTransactionVersion: 0 },
+    );
+    return sigs.map((sig, i): ActivityItem => {
+      const tx = txs[i];
+      let delta: number | null = null;
+      if (tx?.meta) {
+        const idx = tx.transaction.message.staticAccountKeys.findIndex((k) => k.equals(owner));
+        if (idx >= 0) delta = (tx.meta.postBalances[idx] - tx.meta.preBalances[idx]) / LAMPORTS_PER_SOL;
+      }
+      return {
+        txid: sig.signature,
+        direction: delta === null || delta === 0 ? "self" : delta > 0 ? "in" : "out",
+        amount: delta === null ? null : Math.abs(delta),
+        asset: "SOL",
+        time: sig.blockTime ? sig.blockTime * 1000 : null,
+        status: sig.err ? "failed" : sig.confirmationStatus ? "confirmed" : "pending",
+      };
+    });
   },
 
   explorerTx: NETWORK.SOL.explorerTx,

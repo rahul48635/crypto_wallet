@@ -12,7 +12,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { blogId } = await params;
   const blog = blogs.find((b) => b.id === Number(blogId));
-  return { title: blog ? `${blog.title} | Spell Chain` : "Blog not found | Spell Chain" };
+  return { title: blog ? blog.title : "Post not found" };
 }
 
 export default function BlogPostPage() {

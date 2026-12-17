@@ -1,8 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { formatUnits } from "ethers";
-import { ArrowDownLeft, ArrowUpRight, Check, Copy, ExternalLink, Plus, RefreshCw } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, Copy, ExternalLink, Plus, RefreshCw } from "lucide-react";
 import type { ChainAdapter, DerivedAccount } from "../../lib/chains";
 import { shortAddress } from "../../lib/format";
+import { formatPct, formatUsd } from "../../lib/display";
+import type { PriceQuote } from "../../hooks/usePrices";
+import { IS_TESTNET } from "../../config/network";
 import { LazyWalletCoin } from "../three/LazyScenes";
 import { AnimatedNumber } from "./ui";
 import { useCopy } from "./helpers";
@@ -12,6 +15,7 @@ interface Props {
   account: DerivedAccount | null;
   accounts: DerivedAccount[];
   balance: bigint | null;
+  price: PriceQuote | null;
   status: "idle" | "loading" | "ready" | "error";
   error: string | null;
   onRefresh: () => void;
@@ -22,95 +26,101 @@ interface Props {
 }
 
 export function BalanceHero(props: Props) {
-  const { chain, account, accounts, balance, status, error } = props;
+  const { chain, account, accounts, balance, price, status, error } = props;
   const reduced = useReducedMotion() ?? false;
   const { copied, copy } = useCopy();
   const numeric = balance === null ? 0 : Number(formatUnits(balance, chain.decimals));
 
   return (
-    <motion.section
-      layout
-      className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${chain.gradient} text-white shadow-2xl`}
-    >
-      {/* Soft animated light blobs behind the content. */}
-      <motion.div
+    <section className="panel relative overflow-hidden">
+      <div
+        className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl"
+        style={{ background: `${chain.color}1f` }}
         aria-hidden
-        className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-white/20 blur-3xl"
-        animate={reduced ? undefined : { x: [0, 40, 0], y: [0, 20, 0] }}
-        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
       />
-      <motion.div
-        aria-hidden
-        className="absolute -bottom-32 right-0 w-96 h-96 rounded-full bg-black/20 blur-3xl"
-        animate={reduced ? undefined : { x: [0, -30, 0], y: [0, -25, 0] }}
-        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-      />
-
-      <div className="relative grid md:grid-cols-[1fr_minmax(0,320px)] gap-4 p-6 md:p-8">
-        <div className="space-y-5 min-w-0">
+      <div className="relative grid gap-2 p-6 md:grid-cols-[1fr_200px] md:p-7">
+        <div className="min-w-0 space-y-6">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full bg-white/20 text-xs font-semibold tracking-wide">
+            <span className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400">
               {chain.name} · {chain.networkLabel}
             </span>
-            <select
-              aria-label="Account"
-              value={account?.index ?? 0}
-              onChange={(e) => props.onSelectAccount(Number(e.target.value))}
-              className="px-2.5 py-1 rounded-full bg-white/20 text-xs font-semibold border-0 focus:ring-2 focus:ring-white/60 [&>option]:text-gray-900"
-            >
-              {accounts.map((a) => (
-                <option key={a.index} value={a.index}>
-                  Account {a.index + 1}
-                </option>
-              ))}
-            </select>
-            <motion.button
-              whileTap={{ scale: 0.9 }}
+            <label className="relative">
+              <span className="sr-only">Account</span>
+              <select
+                value={account?.index ?? 0}
+                onChange={(e) => props.onSelectAccount(Number(e.target.value))}
+                className="appearance-none rounded-full border border-white/10 bg-transparent py-1 pl-2.5 pr-7 text-[11px] text-zinc-300 focus:outline-none focus:ring-2 focus:ring-brass-400/30 [&>option]:bg-ink-900"
+              >
+                {accounts.map((a) => (
+                  <option key={a.index} value={a.index}>
+                    Account {a.index + 1}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-zinc-500" />
+            </label>
+            <button
               onClick={props.onAddAccount}
-              className="px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-semibold flex items-center gap-1"
+              className="flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
             >
-              <Plus className="w-3 h-3" /> Add account
-            </motion.button>
+              <Plus className="h-3 w-3" /> Add account
+            </button>
           </div>
 
           <div>
-            <p className="text-sm text-white/80 font-medium">Available balance</p>
-            <div className="flex items-end gap-3 mt-1">
+            <p className="text-xs text-zinc-500">Available balance</p>
+            <div className="mt-1 flex items-end gap-3">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={chain.id + (account?.address ?? "")}
-                  initial={{ opacity: 0, y: 12, filter: "blur(6px)" }}
+                  initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -12, filter: "blur(6px)" }}
-                  transition={{ duration: 0.3 }}
-                  className="text-4xl md:text-5xl font-extrabold tracking-tight tabular-nums"
+                  exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+                  transition={{ duration: 0.25 }}
+                  className="font-mono text-4xl tabular-nums tracking-tight text-zinc-50 md:text-5xl"
                 >
                   {balance === null ? (
-                    <span className="inline-block w-40 h-10 md:h-12 rounded-xl bg-white/20 animate-pulse align-middle" />
+                    <span className="inline-block h-10 w-40 animate-pulse rounded-lg bg-white/[0.06] align-middle" />
                   ) : (
                     <AnimatedNumber value={numeric} decimals={chain.decimals > 8 ? 6 : 8} />
                   )}
                 </motion.div>
               </AnimatePresence>
-              <span className="text-xl font-bold text-white/90 pb-1">{chain.symbol}</span>
+              <span className="pb-1.5 text-lg text-zinc-500">{chain.symbol}</span>
               <motion.button
                 onClick={props.onRefresh}
                 aria-label="Refresh balance"
-                className="mb-2 p-1.5 rounded-full hover:bg-white/20"
+                className="mb-2 rounded-full p-1.5 text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
                 whileTap={{ scale: 0.85 }}
                 animate={status === "loading" ? { rotate: 360 } : { rotate: 0 }}
                 transition={status === "loading" ? { repeat: Infinity, duration: 1, ease: "linear" } : { duration: 0.2 }}
               >
-                <RefreshCw className="w-4 h-4" />
+                <RefreshCw className="h-3.5 w-3.5" />
               </motion.button>
             </div>
+            <p className="mt-1.5 font-mono text-sm tabular-nums text-zinc-500">
+              {price && balance !== null ? (
+                <>
+                  ≈ {formatUsd(numeric * price.price)}
+                  {price.change24h !== null && (
+                    <span className={price.change24h >= 0 ? "ml-2 text-emerald-300/80" : "ml-2 text-rose-300/80"}>
+                      {formatPct(price.change24h)} 24h
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-zinc-600">
+                  {IS_TESTNET ? "Test coins have no market value" : "USD value shows once live prices are on"}
+                </span>
+              )}
+            </p>
             <AnimatePresence>
               {status === "error" && error && (
                 <motion.p
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="mt-2 text-sm bg-black/20 rounded-lg px-3 py-2"
+                  className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200/90"
                   title={error}
                 >
                   Couldn&apos;t reach the {chain.name} network. Retrying automatically, or tap refresh.
@@ -120,66 +130,43 @@ export function BalanceHero(props: Props) {
           </div>
 
           {account && (
-            <div className="flex items-center gap-2 text-sm">
-              <code className="px-3 py-1.5 rounded-lg bg-black/20 font-mono truncate" title={account.address}>
+            <div className="flex items-center gap-1.5 text-sm">
+              <code className="truncate rounded-lg border border-white/[0.06] bg-ink-900 px-3 py-1.5 font-mono text-xs text-zinc-300" title={account.address}>
                 {shortAddress(account.address, 8)}
               </code>
-              <motion.button
-                whileTap={{ scale: 0.9 }}
+              <button
                 onClick={() => copy(account.address)}
-                className="p-2 rounded-lg bg-white/15 hover:bg-white/25"
+                className="rounded-lg p-2 text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
                 aria-label="Copy address"
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={copied ? "y" : "n"}
-                    initial={{ scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.5, opacity: 0 }}
-                    className="block"
-                  >
-                    {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  </motion.span>
-                </AnimatePresence>
-              </motion.button>
+                {copied ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
+              </button>
               <a
                 href={chain.explorerAddress(account.address)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-2 rounded-lg bg-white/15 hover:bg-white/25"
+                className="rounded-lg p-2 text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
                 aria-label="View on explorer"
               >
-                <ExternalLink className="w-4 h-4" />
+                <ExternalLink className="h-4 w-4" />
               </a>
             </div>
           )}
 
-          <div className="flex gap-3 pt-1">
-            <motion.button
-              whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={props.onSend}
-              disabled={!account}
-              className="flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-white text-gray-900 font-semibold shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              <ArrowUpRight className="w-5 h-5" /> Send
-            </motion.button>
-            <motion.button
-              whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={props.onReceive}
-              disabled={!account}
-              className="flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              <ArrowDownLeft className="w-5 h-5" /> Receive
-            </motion.button>
+          <div className="flex gap-2">
+            <button onClick={props.onSend} disabled={!account} className="btn-primary flex-1 sm:flex-none sm:px-6">
+              <ArrowUpRight className="h-4 w-4" /> Send
+            </button>
+            <button onClick={props.onReceive} disabled={!account} className="btn-ghost flex-1 sm:flex-none sm:px-6">
+              <ArrowDownLeft className="h-4 w-4" /> Receive
+            </button>
           </div>
         </div>
 
-        <div className="h-56 md:h-auto md:min-h-[260px] -mx-6 md:mx-0 order-first md:order-none">
+        <div className="order-first -mx-6 h-44 md:order-none md:mx-0 md:h-auto md:min-h-[220px]">
           <LazyWalletCoin color={chain.color} symbol={chain.icon} reducedMotion={reduced} />
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

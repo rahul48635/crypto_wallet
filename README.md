@@ -1,6 +1,6 @@
-# Spell Chain: Crypto Wallet
+# AssGuard Wallet
 
-A browser wallet for **Solana, Ethereum and Bitcoin** from a single seed phrase, with an animated UI built with Framer Motion and React Three Fiber.
+A self-custody browser wallet for **Solana, Ethereum and Bitcoin** from a single seed phrase. Quiet dark design, live chain data from [Alchemy](https://www.alchemy.com/), and keys that never leave the browser.
 
 ## Features
 
@@ -13,14 +13,32 @@ A browser wallet for **Solana, Ethereum and Bitcoin** from a single seed phrase,
 - **Available balance.** Live balance for each account, refreshed every 20 seconds.
 - **Send.** Address and amount checks, a MAX button that leaves enough for the fee, a review step and an explorer link once it's sent.
 - **Receive.** QR code, copy button, and test-coin faucet links (plus a one-tap Solana devnet airdrop).
-- **Spending balance.** What you can actually spend after the network fee, what's held back for fees, what you've sent in the last 30 days, and a list of recent sends.
+- **Spending balance.** What you can actually spend after the network fee, what's held back for fees, and what you've sent in the last 30 days.
+- **Activity.** Real transaction history per account: Alchemy's Transfers API for Ethereum (ETH and ERC-20), Alchemy's Solana RPC for Solana, mempool.space for Bitcoin.
+- **Tokens.** ERC-20 balances for the Ethereum account from Alchemy's Token API.
+- **Live prices.** SOL, ETH and BTC in USD with a 24-hour sparkline from Alchemy's Prices API, on the landing page and as a dollar value next to mainnet balances.
 - **Multiple accounts** per chain.
+
+## Alchemy setup
+
+1. Create a free account at [dashboard.alchemy.com](https://dashboard.alchemy.com/) and create an app. Enable **Ethereum** and **Solana** for it (both mainnet and the test networks you use).
+2. Copy the app's API key into `.env.local`:
+
+   ```bash
+   ALCHEMY_API_KEY=your_key_here
+   ```
+
+3. Restart `npm run dev`.
+
+The key is read on the server only (no `NEXT_PUBLIC_` prefix), so it never ships to the browser. The wallet calls this app's own `/api/rpc/eth`, `/api/rpc/sol` and `/api/prices` routes, which add the key and forward to Alchemy. The RPC relay only allows the methods the wallet uses, so it can't be used as a free node on your quota. When deploying (Vercel or similar), add `ALCHEMY_API_KEY` to the project's environment variables.
+
+Without a key the wallet still works: balances and sends fall back to public nodes, while prices, Ethereum activity and token balances show a short note instead.
 
 ## Networks
 
 The app runs on **test networks by default** (Solana devnet, Ethereum Sepolia, Bitcoin testnet4), so no real money is involved. To use mainnet, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_NETWORK=mainnet`.
 
-You can also point each chain at your own RPC or API with `NEXT_PUBLIC_SOL_RPC`, `NEXT_PUBLIC_ETH_RPC` and `NEXT_PUBLIC_BTC_API`. The public mainnet Solana RPC has strict rate limits, so a provider such as Helius or QuickNode is recommended for mainnet.
+You can also bypass the relay and point a chain straight at your own RPC or API with `NEXT_PUBLIC_SOL_RPC`, `NEXT_PUBLIC_ETH_RPC` and `NEXT_PUBLIC_BTC_API`.
 
 ## Security notes
 
@@ -42,7 +60,9 @@ Tech: Next.js 16 (App Router), React 19, TypeScript, Tailwind, Framer Motion, Re
 
 ## Project layout
 
-- `src/app/`: Next.js routes (`/`, `/wallet`, `/blogs`, `/blogs/[blogId]`) and the root layout with the navbar, footer and seed phrase provider.
+- `src/app/`: Next.js routes (`/`, `/wallet`, `/blogs`, `/blogs/[blogId]`), the root layout, and the API routes `api/rpc/[chain]` and `api/prices` that talk to Alchemy.
+- `src/config/brand.ts`: the product name, in one place.
+- `src/components/landing/`: the story chapters and illustrations on the home page.
 - `src/views/`: the page components each route renders.
 - `src/components/`, `src/hooks/`, `src/lib/`: wallet UI, hooks and chain logic.
 

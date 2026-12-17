@@ -1,7 +1,7 @@
 import { HDKey } from "@scure/bip32";
 import * as btc from "@scure/btc-signer";
 import { IS_TESTNET, NETWORK } from "../../config/network";
-import type { ChainAdapter, DerivedAccount } from "./types";
+import type { ActivityItem, ChainAdapter, DerivedAccount } from "./types";
 
 const BTC_NET = IS_TESTNET ? btc.TEST_NETWORK : btc.NETWORK;
 const API = NETWORK.BTC.api;
@@ -13,6 +13,13 @@ const DUST_LIMIT = 546n;
 const TX_OVERHEAD_VB = 11;
 const INPUT_VB = 68;
 const OUTPUT_VB = 43; // sized for the largest common output (taproot) to stay safe
+
+interface ApiTx {
+  txid: string;
+  status: { confirmed: boolean; block_time?: number };
+  vin: { prevout: { scriptpubkey_address?: string; value: number } | null }[];
+  vout: { scriptpubkey_address?: string; value: number }[];
+}
 
 interface Utxo {
   txid: string;
@@ -131,6 +138,29 @@ export const bitcoin: ChainAdapter = {
     } catch {
       return false;
     }
+  },
+
+  async getActivity(address) {
+    const txs = await api<ApiTx[]>(`/address/${address}/txs`);
+    return txs.slice(0, 15).map((tx): ActivityItem => {
+      const spent = tx.vin.reduce((sum, i) => sum + (i.prevout?.scriptpubkey_address === address ? i.prevout.value : 0), 0);
+      const got = tx.vout.reduce((sum, o) => sum + (o.scriptpubkey_address === address ? o.value : 0), 0);
+      const net = got - spent;
+      const other =
+        net < 0
+          ? tx.vout.find((o) => o.scriptpubkey_address && o.scriptpubkey_address !== address)?.scriptpubkey_address
+          : tx.vin.find((i) => i.prevout?.scriptpubkey_address && i.prevout.scriptpubkey_address !== address)?.prevout
+              ?.scriptpubkey_address;
+      return {
+        txid: tx.txid,
+        direction: net === 0 ? "self" : net > 0 ? "in" : "out",
+        amount: Math.abs(net) / 1e8,
+        asset: "BTC",
+        time: tx.status.block_time ? tx.status.block_time * 1000 : null,
+        status: tx.status.confirmed ? "confirmed" : "pending",
+        counterparty: other,
+      };
+    });
   },
 
   explorerTx: NETWORK.BTC.explorerTx,

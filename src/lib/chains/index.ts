@@ -11,4 +11,4 @@ export const CHAINS: Record<ChainId, ChainAdapter> = {
 
 export const CHAIN_ORDER: ChainId[] = ["SOL", "ETH", "BTC"];
 
-export type { ChainAdapter, ChainId, DerivedAccount, FeeQuote, SendResult } from "./types";
+export type { ActivityItem, ChainAdapter, ChainId, DerivedAccount, FeeQuote, SendResult, TokenHolding } from "./types";

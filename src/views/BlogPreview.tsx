@@ -1,63 +1,71 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { blogs } from "@/constants";
-import { FaArrowLeft } from "react-icons/fa";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { motion } from "framer-motion";
+import { ArrowLeft, CalendarDays, UserRound } from "lucide-react";
+import { blogs } from "@/constants";
 
-type Blog = {
-  id: number;
-  title: string;
-  excerpt: string;
-  author: string;
-  date: string;
-  content: string;
-};
+/** Renders **bold** spans inside a paragraph without pulling in a markdown library. */
+function Inline({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+        part.startsWith("**") ? (
+          <strong key={i} className="font-medium text-zinc-100">
+            {part.slice(2, -2)}
+          </strong>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
 
-const BlogPreview: React.FC = () => {
+export default function BlogPreview() {
   const { blogId } = useParams<{ blogId: string }>();
-  const router = useRouter();
-
-  const blog = blogs.find((b: Blog) => b.id === parseInt(blogId || "", 10));
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+  const blog = blogs.find((b) => b.id === Number(blogId));
 
   if (!blog) {
     return (
-      <p className="text-center text-xl text-red-500">Blog not found!</p>
+      <main className="mx-auto max-w-2xl px-5 py-24 text-center">
+        <p className="text-zinc-400">That post doesn&apos;t exist.</p>
+        <Link href="/blogs" className="btn-ghost mt-6">
+          <ArrowLeft className="h-4 w-4" /> Back to the journal
+        </Link>
+      </main>
     );
   }
 
+  const paragraphs = blog.content.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+
   return (
-    <motion.div
-      className="mx-auto p-6 bg-gray-100 rounded-lg shadow-lg neumorphism w-full  px-[10vw]"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 1 }}
+    <motion.main
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      className="mx-auto max-w-2xl px-5 pb-10 pt-12"
     >
-      <button
-        onClick={() => router.push("/blogs")}
-        className="text-blue-700 mb-6 flex items-center space-x-2 hover:text-yellow-400 transition-all duration-300"
-      >
-        <FaArrowLeft />
-        <span>Back to Blogs</span>
-      </button>
-
-      <h1 className="montserrat-1 text-4xl font-bold text-blue-700">
-        {blog.title}
-      </h1>
-      <p className="poppins-light text-blue-500 text-lg mt-2 ">
-        <strong>By {blog.author}</strong> | {blog.date}
-      </p>
-
-      <div className="mt-6 text-gray-500 text-lg leading-relaxed">
-        <p className="poppins-light">{blog.content}</p>
+      <Link href="/blogs" className="inline-flex items-center gap-2 text-sm text-zinc-500 hover:text-zinc-200">
+        <ArrowLeft className="h-4 w-4" /> Journal
+      </Link>
+      <h1 className="mt-8 font-serif text-4xl leading-tight tracking-tight text-zinc-50 md:text-5xl">{blog.title}</h1>
+      <div className="mt-5 flex flex-wrap gap-4 border-b border-white/[0.06] pb-8 text-xs text-zinc-500">
+        <span className="flex items-center gap-1.5">
+          <UserRound className="h-3.5 w-3.5" /> {blog.author}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <CalendarDays className="h-3.5 w-3.5" /> {blog.date}
+        </span>
       </div>
-    </motion.div>
+      <article className="mt-8 space-y-5 text-[15px] leading-[1.8] text-zinc-400">
+        {paragraphs.map((p, i) => (
+          <p key={i}>
+            <Inline text={p} />
+          </p>
+        ))}
+      </article>
+    </motion.main>
   );
-};
-
-export default BlogPreview;
+}
