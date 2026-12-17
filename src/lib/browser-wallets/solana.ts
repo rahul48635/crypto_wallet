@@ -8,7 +8,7 @@ interface StandardConnectFeature {
 }
 interface SolanaSignMessageFeature {
   "solana:signMessage": {
-    signMessage(...inputs: { account: WalletAccount; message: Uint8Array }[]): Promise<{ signature: Uint8Array }[]>;
+    signMessage(...inputs: { account: WalletAccount; message: Uint8Array }[]): Promise<{ signature: Uint8Array; signedMessage?: Uint8Array }[]>;
   };
 }
 
@@ -18,6 +18,15 @@ interface LegacySolanaProvider {
   isSolflare?: boolean;
   connect(): Promise<{ publicKey: { toString(): string } }>;
   signMessage(message: Uint8Array, display?: "utf8" | "hex"): Promise<{ signature: Uint8Array }>;
+}
+
+/** Wallets return Uint8Array, but some hand back plain arrays or { data } objects. Accept them all. */
+function toBytes(v: unknown): Uint8Array {
+  if (v instanceof Uint8Array) return v;
+  if (Array.isArray(v)) return Uint8Array.from(v);
+  if (v && typeof v === "object" && "data" in v && Array.isArray((v as { data: unknown }).data)) return Uint8Array.from((v as { data: number[] }).data);
+  if (v && typeof v === "object") return Uint8Array.from(Object.values(v as Record<string, number>));
+  throw new Error("The wallet returned no signature.");
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -48,7 +57,11 @@ function fromStandard(wallet: Wallet): BrowserWallet {
       const account = wallet.accounts.find((a) => a.address === address);
       if (!account) throw new Error("That account isn't connected any more.");
       const [out] = await features["solana:signMessage"].signMessage({ account, message: new TextEncoder().encode(message) });
-      return toBase64(out.signature);
+      if (!out) throw new Error("The wallet returned no signature.");
+      return {
+        signature: toBase64(toBytes(out.signature)),
+        signedMessage: out.signedMessage ? toBase64(toBytes(out.signedMessage)) : undefined,
+      };
     },
   };
 }
@@ -65,7 +78,7 @@ function fromLegacy(provider: LegacySolanaProvider): BrowserWallet {
     },
     async signMessage(_address, message) {
       const { signature } = await provider.signMessage(new TextEncoder().encode(message), "utf8");
-      return toBase64(signature);
+      return { signature: toBase64(toBytes(signature)) };
     },
   };
 }

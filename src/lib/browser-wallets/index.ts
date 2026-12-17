@@ -50,7 +50,7 @@ export function isMobileBrowser(): boolean {
   return typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
 
-export type WalletProof = { nonce: string; signature: string; chain: BrowserWallet["chain"]; address: string };
+export type WalletProof = { nonce: string; signature: string; signedMessage?: string; chain: BrowserWallet["chain"]; address: string };
 
 async function proveChain(c: BrowserWallet): Promise<WalletProof> {
   const address = await c.connect();
@@ -63,8 +63,8 @@ async function proveChain(c: BrowserWallet): Promise<WalletProof> {
   });
   const body = await res.json();
   if (!res.ok) throw new Error(body.error ?? "Couldn't start wallet sign-in.");
-  const signature = await c.signMessage(address, body.message);
-  return { nonce: body.nonce, signature, chain: c.chain, address };
+  const { signature, signedMessage } = await c.signMessage(address, body.message);
+  return { nonce: body.nonce, signature, signedMessage, chain: c.chain, address };
 }
 
 /**

@@ -83,28 +83,80 @@ function decodeSignature(sig: string): Uint8Array {
   return Uint8Array.from(Buffer.from(sig, "base64"));
 }
 
+export type ProofFailure = "nonce_unknown" | "nonce_expired" | "bad_signature";
+
+export type ProofResult =
+  | { ok: true; chain: WalletChain; address: string }
+  | { ok: false; reason: ProofFailure; chain?: WalletChain; detail: string };
+
+const log = (msg: string) => console.warn(`[wallet-auth] ${msg}`);
+
 /**
- * Consumes a challenge and checks the signature. Returns the proven wallet, or null.
+ * Consumes a challenge and checks the signature, saying why when it fails (also logged on the server).
  * The challenge is deleted first, so a signature can never be replayed.
  */
-export async function consumeChallenge(nonce: string, signature: string): Promise<{ chain: WalletChain; address: string } | null> {
+export async function checkChallenge(nonce: string, signature: string, signedMessage?: string): Promise<ProofResult> {
   const prisma = db();
-  let row;
-  try {
-    row = await prisma.walletNonce.delete({ where: { nonceHash: sha256(nonce) } });
-  } catch {
-    return null; // unknown or already used
+  const row = await prisma.walletNonce.findUnique({ where: { nonceHash: sha256(nonce) } });
+  if (!row) {
+    log("challenge not found (already used, or created on another server/database)");
+    return { ok: false, reason: "nonce_unknown", detail: "challenge not found" };
   }
-  if (row.expires.getTime() < Date.now()) return null;
+  // deleteMany so two parallel requests can't both use it: only one sees count 1.
+  const { count } = await prisma.walletNonce.deleteMany({ where: { nonceHash: row.nonceHash } });
   const chain = row.chain as WalletChain;
-  return verifyWalletSignature(chain, row.address, row.message, signature) ? { chain, address: row.address } : null;
+  if (count !== 1) return { ok: false, reason: "nonce_unknown", chain, detail: "challenge already used" };
+  if (row.expires.getTime() < Date.now()) {
+    log(`${chain} ${row.address}: challenge expired at ${row.expires.toISOString()}`);
+    return { ok: false, reason: "nonce_expired", chain, detail: "challenge expired" };
+  }
+
+  if (verifyWalletSignature(chain, row.address, row.message, signature)) return { ok: true, chain, address: row.address };
+
+  // Work out why, for the server log.
+  let detail = "signature does not match";
+  try {
+    if (chain === "ethereum") {
+      detail = `signature recovers ${verifyMessage(row.message, signature)}, expected ${row.address}`;
+    } else {
+      const bytes = decodeSignature(signature);
+      detail =
+        bytes.length === 64
+          ? `ed25519 signature does not match ${row.address}`
+          : `signature is ${bytes.length} bytes, an ed25519 signature is 64`;
+    }
+  } catch (e) {
+    detail = `signature could not be decoded: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  if (signedMessage !== undefined && signedMessage !== Buffer.from(row.message, "utf8").toString("base64")) {
+    detail += "; the wallet reports it signed different bytes than the challenge";
+  }
+  log(`${chain} ${row.address}: ${detail}`);
+  return { ok: false, reason: "bad_signature", chain, detail };
 }
 
-/** True if `signature` is `address` signing `message` (EIP-191 personal_sign for Ethereum, ed25519 for Solana). */
+/**
+ * True if `signature` is `address` signing `message`.
+ * Ethereum: EIP-191 personal_sign. Some wallets sign the hex string we pass instead of the text it
+ * encodes, so that form is accepted too (it still proves the same key signed this exact challenge).
+ * Solana: ed25519 over the UTF-8 bytes of the message.
+ */
 export function verifyWalletSignature(chain: WalletChain, address: string, message: string, signature: string): boolean {
   try {
-    if (chain === "ethereum") return getAddress(verifyMessage(message, signature)) === getAddress(address);
-    return ed25519.verify(decodeSignature(signature), new TextEncoder().encode(message), new PublicKey(address).toBytes());
+    if (chain === "ethereum") {
+      const want = getAddress(address);
+      const hexForm = "0x" + Buffer.from(message, "utf8").toString("hex");
+      return [message, hexForm].some((m) => {
+        try {
+          return getAddress(verifyMessage(m, signature)) === want;
+        } catch {
+          return false;
+        }
+      });
+    }
+    const sig = decodeSignature(signature);
+    if (sig.length !== 64) return false;
+    return ed25519.verify(sig, new TextEncoder().encode(message), new PublicKey(address).toBytes());
   } catch {
     return false;
   }

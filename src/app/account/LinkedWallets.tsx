@@ -29,7 +29,7 @@ export default function LinkedWallets({ initial }: { initial: Linked[] }) {
     const res = await fetch("/api/account/wallets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ walletName: claim.walletName, proofs: claim.proofs.map(({ nonce, signature }) => ({ nonce, signature })) }),
+      body: JSON.stringify({ walletName: claim.walletName, proofs: claim.proofs.map(({ nonce, signature, signedMessage }) => ({ nonce, signature, signedMessage })) }),
     });
     const body = await res.json();
     if (!res.ok) throw new Error(body.error ?? "Couldn't link that wallet.");

@@ -7,6 +7,15 @@ import { Loader2 } from "lucide-react";
 import WalletButtons from "@/components/auth/WalletButtons";
 import { register, type RegisterState } from "./actions";
 
+const WALLET_ERRORS: Record<string, string> = {
+  wallet_conflict: "These addresses are on two different accounts. Sign in with one, then link the other from your account page.",
+  bad_signature: "The wallet's signature didn't match the request. Try again; the server log has the details.",
+  nonce_expired: "The sign-in request expired. Try again.",
+  nonce_unknown: "The sign-in request wasn't found. Try again.",
+  bad_request: "The sign-in request was malformed. Try again.",
+  server_error: "Server error while signing in. Check the server log (have you run npm run db:deploy?).",
+};
+
 export default function SignInForm({ oauth, callbackUrl }: { oauth: { id: string; name: string }[]; callbackUrl: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "register">("signin");
@@ -30,12 +39,10 @@ export default function SignInForm({ oauth, callbackUrl }: { oauth: { id: string
     }
   }
 
-  async function onWallet(claim: { walletName: string; proofs: { nonce: string; signature: string }[] }) {
-    const payload = { walletName: claim.walletName, proofs: claim.proofs.map(({ nonce, signature }) => ({ nonce, signature })) };
+  async function onWallet(claim: { walletName: string; proofs: { nonce: string; signature: string; signedMessage?: string }[] }) {
+    const payload = { walletName: claim.walletName, proofs: claim.proofs.map(({ nonce, signature, signedMessage }) => ({ nonce, signature, signedMessage })) };
     const res = await signIn("wallet", { claim: JSON.stringify(payload), redirect: false });
-    if (res?.code === "wallet_conflict")
-      throw new Error("These addresses are on two different accounts. Sign in with one, then link the other from your account page.");
-    if (res?.error) throw new Error("The wallet signature couldn't be verified. Try again.");
+    if (res?.error) throw new Error(WALLET_ERRORS[res.code ?? ""] ?? `Wallet sign-in failed (${res.code ?? res.error}). Try again.`);
     router.push(callbackUrl);
     router.refresh();
   }

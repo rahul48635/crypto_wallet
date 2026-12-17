@@ -44,7 +44,9 @@ function fromProvider(provider: Eip1193Provider, meta: Omit<BrowserWallet, "chai
     },
     async signMessage(address, message) {
       // personal_sign takes [message, address]; message as hex so every wallet treats it as UTF-8 text.
-      return (await provider.request({ method: "personal_sign", params: [utf8ToHex(message), address] })) as string;
+      const signature = await provider.request({ method: "personal_sign", params: [utf8ToHex(message), address] });
+      if (typeof signature !== "string") throw new Error("The wallet returned no signature.");
+      return { signature };
     },
   };
 }

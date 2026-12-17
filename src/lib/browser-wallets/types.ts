@@ -21,8 +21,11 @@ export interface BrowserWallet {
   connect(): Promise<string>;
   /** Ethereum: the network the wallet is on now, as a decimal chain id. Solana wallets don't say. */
   getChainId?(): Promise<string | undefined>;
-  /** Signs a plain-text message. Returns hex (Ethereum) or base64 (Solana). */
-  signMessage(address: string, message: string): Promise<string>;
+  /**
+   * Signs a plain-text message. Returns hex (Ethereum) or base64 (Solana), plus, where the wallet
+   * reports it, base64 of the bytes it actually signed (used in server diagnostics).
+   */
+  signMessage(address: string, message: string): Promise<{ signature: string; signedMessage?: string }>;
 }
 
 /**
