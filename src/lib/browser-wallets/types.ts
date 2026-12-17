@@ -8,6 +8,7 @@ import type { WalletChain } from "@/lib/auth/schemas";
  */
 export type WalletSource = "eip6963" | "wallet-standard" | "injected";
 
+/** One chain of one wallet app, e.g. MetaMask's Ethereum side. Discovery produces these. */
 export interface BrowserWallet {
   /** Stable id, e.g. "io.metamask" or "wallet-standard:Phantom". */
   id: string;
@@ -20,6 +21,20 @@ export interface BrowserWallet {
   connect(): Promise<string>;
   /** Signs a plain-text message. Returns hex (Ethereum) or base64 (Solana). */
   signMessage(address: string, message: string): Promise<string>;
+}
+
+/**
+ * One wallet app with every chain it exposes, e.g. MetaMask with Ethereum and Solana, or Phantom
+ * with Solana and Ethereum. This is what the user sees and connects, once.
+ * The addresses differ per chain even though they come from the same seed phrase inside the wallet:
+ * Ethereum uses secp256k1 on m/44'/60', Solana uses ed25519 on m/44'/501'.
+ */
+export interface WalletGroup {
+  key: string;
+  name: string;
+  icon?: string;
+  /** At most one connector per chain. */
+  connectors: BrowserWallet[];
 }
 
 /** For browsers with no wallet extension (Safari on iOS, mobile Chrome): open this page in a wallet's own browser. */

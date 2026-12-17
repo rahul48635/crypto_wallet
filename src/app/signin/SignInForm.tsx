@@ -30,8 +30,11 @@ export default function SignInForm({ oauth, callbackUrl }: { oauth: { id: string
     }
   }
 
-  async function onWallet(proof: { nonce: string; signature: string }) {
-    const res = await signIn("wallet", { ...proof, redirect: false });
+  async function onWallet(claim: { walletName: string; proofs: { nonce: string; signature: string }[] }) {
+    const payload = { walletName: claim.walletName, proofs: claim.proofs.map(({ nonce, signature }) => ({ nonce, signature })) };
+    const res = await signIn("wallet", { claim: JSON.stringify(payload), redirect: false });
+    if (res?.code === "wallet_conflict")
+      throw new Error("These addresses are on two different accounts. Sign in with one, then link the other from your account page.");
     if (res?.error) throw new Error("The wallet signature couldn't be verified. Try again.");
     router.push(callbackUrl);
     router.refresh();

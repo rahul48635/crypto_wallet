@@ -41,7 +41,7 @@ Accounts are optional: the wallet itself still works without signing in. They ar
 **Ways to sign in** (`/signin`):
 
 - **Email and password.** Passwords are hashed with bcrypt (cost 12) and never stored or logged in plain text.
-- **Any browser wallet.** The wallet signs a one-time message (EIP-4361 layout); no transaction, no gas. Wallets are found through every standard browsers use:
+- **Any browser wallet.** The wallet signs a one-time message (EIP-4361 layout); no transaction, no gas. Each wallet app is one button (MetaMask, Phantom, ...). Clicking it connects every network that wallet holds and links all its addresses (EVM and Solana) to the same account. The addresses differ per network even from one seed phrase, because Ethereum and Solana use different curves and derivation paths. Wallets are found through every standard browsers use:
   - [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) for Ethereum wallets (MetaMask, Rabby, Coinbase Wallet, Brave Wallet, OKX, Trust, ...), so several extensions can be installed side by side.
   - [Wallet Standard](https://github.com/wallet-standard/wallet-standard) for Solana wallets (Phantom, Solflare, Backpack, ...).
   - The legacy `window.ethereum` / `window.phantom.solana` globals for older extensions.

@@ -28,3 +28,10 @@ export const walletProofSchema = z.object({
   nonce: z.string().min(20).max(100),
   signature: z.string().min(40).max(400),
 });
+
+/** One wallet app proving every chain address it holds (e.g. MetaMask: EVM + Solana) in a single step. */
+export const walletClaimSchema = z.object({
+  walletName: z.string().trim().min(1).max(60).optional(),
+  proofs: z.array(walletProofSchema).min(1).max(4),
+});
+export type WalletClaim = z.infer<typeof walletClaimSchema>;
