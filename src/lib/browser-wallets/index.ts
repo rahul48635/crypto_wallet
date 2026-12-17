@@ -54,10 +54,12 @@ export type WalletProof = { nonce: string; signature: string; chain: BrowserWall
 
 async function proveChain(c: BrowserWallet): Promise<WalletProof> {
   const address = await c.connect();
+  // Read after connecting: the wallet may only reveal its network once the site is connected.
+  const chainId = await c.getChainId?.();
   const res = await fetch("/api/auth/wallet/nonce", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chain: c.chain, address }),
+    body: JSON.stringify({ chain: c.chain, address, chainId }),
   });
   const body = await res.json();
   if (!res.ok) throw new Error(body.error ?? "Couldn't start wallet sign-in.");

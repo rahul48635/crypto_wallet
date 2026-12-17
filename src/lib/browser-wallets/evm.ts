@@ -33,6 +33,15 @@ function fromProvider(provider: Eip1193Provider, meta: Omit<BrowserWallet, "chai
       if (!accounts?.[0]) throw new Error("The wallet didn't share an account.");
       return accounts[0];
     },
+    async getChainId() {
+      try {
+        const hex = (await provider.request({ method: "eth_chainId" })) as string;
+        const id = BigInt(hex);
+        return id > BigInt(0) ? id.toString() : undefined;
+      } catch {
+        return undefined;
+      }
+    },
     async signMessage(address, message) {
       // personal_sign takes [message, address]; message as hex so every wallet treats it as UTF-8 text.
       return (await provider.request({ method: "personal_sign", params: [utf8ToHex(message), address] })) as string;

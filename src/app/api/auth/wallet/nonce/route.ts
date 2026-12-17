@@ -8,7 +8,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
   const origin = process.env.AUTH_URL ? new URL(process.env.AUTH_URL).origin : req.nextUrl.origin;
-  const challenge = await createChallenge(parsed.data.chain, parsed.data.address, origin);
+  const challenge = await createChallenge(parsed.data.chain, parsed.data.address, origin, parsed.data.chainId);
   if (!challenge) return NextResponse.json({ error: "That address isn't valid for this chain." }, { status: 400 });
 
   return NextResponse.json(challenge, { headers: { "Cache-Control": "no-store" } });
