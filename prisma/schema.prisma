@@ -1,0 +1,101 @@
+// Database schema for AssGuard Wallet accounts.
+// Runs on Neon Postgres through Prisma's Neon driver adapter (see src/lib/server/db.ts).
+//
+// What is NOT stored here, by design: seed phrases and private keys. They stay in the browser's memory.
+// Sensitive columns:
+//   User.passwordHash          bcrypt hash (cost 12), never the password itself
+//   Account.*_token            AES-256-GCM ciphertext (src/lib/server/crypto.ts), never plain OAuth tokens
+//   VerificationToken.token    SHA-256 hash, hashed by Auth.js before it is stored
+//   WalletNonce.nonceHash      SHA-256 hash of the one-time sign-in nonce
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+  wallets  WalletAddress[]
+}
+
+// OAuth accounts (Google, GitHub). Tokens are encrypted before they reach the database.
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+// Only used if the session strategy is switched to "database"; the app uses signed JWT cookies.
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// A browser wallet address (MetaMask, Phantom, ...) that signed in to an account. Public data only.
+model WalletAddress {
+  id        String   @id @default(cuid())
+  chain     String // "ethereum" | "solana"
+  address   String
+  userId    String
+  createdAt DateTime @default(now())
+  lastUsed  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chain, address])
+  @@index([userId])
+}
+
+// One-time challenge for "Sign in with wallet". The nonce is stored hashed, deleted on use and valid for 5 minutes.
+// The message is the exact text the wallet signs; it holds only public data (domain, address, nonce, time).
+model WalletNonce {
+  nonceHash String   @id
+  chain     String
+  address   String
+  message   String   @db.Text
+  expires   DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expires])
+}

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, BookOpen, Home, Menu, Wallet, X } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { ArrowRight, BookOpen, Home, Menu, UserRound, Wallet, X } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 
 const links = [
@@ -17,6 +18,8 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
+  const { status } = useSession();
+  const account = status === "authenticated" ? { href: "/account", label: "Account" } : { href: "/signin", label: "Sign in" };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -60,7 +63,12 @@ export default function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden md:block">
+        <div className="hidden items-center gap-2 md:flex">
+          {status !== "loading" && (
+            <Link href={account.href} className="btn-ghost py-2">
+              <UserRound className="h-3.5 w-3.5" /> {account.label}
+            </Link>
+          )}
           <Link href="/wallet" className="btn-primary py-2">
             Open wallet <ArrowRight className="h-3.5 w-3.5" />
           </Link>
@@ -97,6 +105,17 @@ export default function Navbar() {
                   <Icon className="h-4 w-4" /> {name}
                 </Link>
               ))}
+              {status !== "loading" && (
+                <Link
+                  href={account.href}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
+                    isActive(account.href) ? "bg-white/[0.06] text-zinc-100" : "text-zinc-400"
+                  }`}
+                >
+                  <UserRound className="h-4 w-4" /> {account.label}
+                </Link>
+              )}
             </div>
           </motion.nav>
         )}
