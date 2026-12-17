@@ -22,6 +22,8 @@ export const registerSchema = z.object({
 export const nonceRequestSchema = z.object({
   chain: z.enum(WALLET_CHAINS),
   address: z.string().trim().min(26).max(64),
+  /** Ethereum only: the EIP-155 chain id the wallet is on right now, in decimal. */
+  chainId: z.string().regex(/^[1-9][0-9]{0,15}$/).optional(),
 });
 
 export const walletProofSchema = z.object({
