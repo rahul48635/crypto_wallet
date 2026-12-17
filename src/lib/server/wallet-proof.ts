@@ -5,7 +5,9 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import type { WalletChain } from "@/lib/auth/schemas";
 import { BRAND } from "@/config/brand";
 import { db } from "./db";
-import { randomToken, sha256 } from "./crypto";
+import { randomBytes } from "node:crypto";
+import { NETWORK_MODE } from "@/config/network";
+import { sha256 } from "./crypto";
 
 const NONCE_TTL_MS = 5 * 60 * 1000;
 
@@ -20,8 +22,31 @@ export function normalizeAddress(chain: WalletChain, address: string): string | 
   }
 }
 
-/** Sign-in message in the EIP-4361 ("Sign-In with Ethereum") layout; wallets show it to the user as-is. */
-function buildMessage(domain: string, origin: string, chain: WalletChain, address: string, nonce: string, issuedAt: Date) {
+/**
+ * Chain ID line of the sign-in message. Wallets validate it strictly:
+ * EIP-4361 wants a numeric EIP-155 id, Sign In With Solana wants a cluster name.
+ */
+function chainId(chain: WalletChain): string {
+  const mainnet = NETWORK_MODE === "mainnet";
+  if (chain === "ethereum") return mainnet ? "1" : "11155111"; // Ethereum mainnet / Sepolia
+  return mainnet ? "mainnet" : "devnet";
+}
+
+/**
+ * The text the wallet signs, in the exact layout of EIP-4361 "Sign-In with Ethereum" and its Solana
+ * twin "Sign In With Solana". MetaMask and Phantom recognise the first line and parse the rest; any
+ * field they don't know, a missing Chain ID or a nonce with symbols makes them refuse the request
+ * with "invalid formatting". Field names, order and blank lines below follow the specs exactly.
+ */
+export function buildSignInMessage(input: {
+  domain: string;
+  origin: string;
+  chain: WalletChain;
+  address: string;
+  nonce: string;
+  issuedAt: Date;
+}): string {
+  const { domain, origin, chain, address, nonce, issuedAt } = input;
   const expires = new Date(issuedAt.getTime() + NONCE_TTL_MS);
   return [
     `${domain} wants you to sign in with your ${chain === "ethereum" ? "Ethereum" : "Solana"} account:`,
@@ -31,7 +56,7 @@ function buildMessage(domain: string, origin: string, chain: WalletChain, addres
     "",
     `URI: ${origin}`,
     "Version: 1",
-    `Chain: ${chain}`,
+    `Chain ID: ${chainId(chain)}`,
     `Nonce: ${nonce}`,
     `Issued At: ${issuedAt.toISOString()}`,
     `Expiration Time: ${expires.toISOString()}`,
@@ -43,9 +68,10 @@ export async function createChallenge(chain: WalletChain, rawAddress: string, or
   const address = normalizeAddress(chain, rawAddress);
   if (!address) return null;
   const url = new URL(origin);
-  const nonce = randomToken(24);
+  // EIP-4361 nonces must be letters and digits only (at least 8), so hex rather than base64url.
+  const nonce = randomBytes(16).toString("hex");
   const issuedAt = new Date();
-  const message = buildMessage(url.host, url.origin, chain, address, nonce, issuedAt);
+  const message = buildSignInMessage({ domain: url.host, origin: url.origin, chain, address, nonce, issuedAt });
 
   const prisma = db();
   // Housekeeping: drop expired challenges.
