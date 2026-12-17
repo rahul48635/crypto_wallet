@@ -29,6 +29,8 @@ export const nonceRequestSchema = z.object({
 export const walletProofSchema = z.object({
   nonce: z.string().min(20).max(100),
   signature: z.string().min(40).max(400),
+  /** Solana: base64 of the bytes the wallet says it signed, for diagnostics. */
+  signedMessage: z.string().max(4000).optional(),
 });
 
 /** One wallet app proving every chain address it holds (e.g. MetaMask: EVM + Solana) in a single step. */

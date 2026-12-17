@@ -9,9 +9,12 @@ import { verifyPassword } from "@/lib/server/password";
 import { claimWallets } from "@/lib/server/wallet-claim";
 import { signInSchema, walletClaimSchema } from "@/lib/auth/schemas";
 
-/** The wallet's addresses are already on two different accounts; reported to the client as `code`. */
-class WalletConflict extends CredentialsSignin {
-  code = "wallet_conflict";
+/** Wallet sign-in failure with a reason the client can show (`res.code` from signIn). */
+class WalletSignInError extends CredentialsSignin {
+  constructor(code: string) {
+    super();
+    this.code = code;
+  }
 }
 
 const providers: Provider[] = [
@@ -39,15 +42,22 @@ const providers: Provider[] = [
         json = JSON.parse(String((raw as { claim?: unknown })?.claim ?? ""));
       } catch {}
       const parsed = walletClaimSchema.safeParse(json);
-      if (!parsed.success) return null;
-
-      const result = await claimWallets(parsed.data.proofs, parsed.data.walletName);
-      if (!result.ok) {
-        if (result.code === "conflict") throw new WalletConflict();
-        return null;
+      if (!parsed.success) {
+        console.warn("[wallet-auth] malformed sign-in request:", parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; "));
+        throw new WalletSignInError("bad_request");
       }
-      const u = await db().user.findUniqueOrThrow({ where: { id: result.userId } });
-      return { id: u.id, name: u.name, email: u.email, image: u.image };
+
+      try {
+        const result = await claimWallets(parsed.data.proofs, parsed.data.walletName);
+        if (!result.ok) throw new WalletSignInError(result.code === "conflict" ? "wallet_conflict" : result.code);
+        const u = await db().user.findUniqueOrThrow({ where: { id: result.userId } });
+        return { id: u.id, name: u.name, email: u.email, image: u.image };
+      } catch (e) {
+        if (e instanceof WalletSignInError) throw e;
+        // Database or config problem: log the real error, tell the client it's on our side.
+        console.error("[wallet-auth] sign-in failed with a server error:", e);
+        throw new WalletSignInError("server_error");
+      }
     },
   }),
 ];

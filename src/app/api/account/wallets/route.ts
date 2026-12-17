@@ -13,11 +13,17 @@ export async function POST(req: NextRequest) {
   const parsed = walletClaimSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
-  const result = await claimWallets(parsed.data.proofs, parsed.data.walletName, userId);
+  let result;
+  try {
+    result = await claimWallets(parsed.data.proofs, parsed.data.walletName, userId);
+  } catch (e) {
+    console.error("[wallet-auth] linking failed with a server error:", e);
+    return NextResponse.json({ error: "Server error while saving the wallet. Check the server log." }, { status: 500 });
+  }
   if (!result.ok) {
     return result.code === "conflict"
       ? NextResponse.json({ error: "One of these addresses already belongs to another account." }, { status: 409 })
-      : NextResponse.json({ error: "The signature didn't check out. Try again." }, { status: 400 });
+      : NextResponse.json({ error: `The signature didn't check out (${result.detail ?? result.code}). Try again.` }, { status: 400 });
   }
   return NextResponse.json({ wallets: result.wallets });
 }

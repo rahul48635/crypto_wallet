@@ -1,5 +1,7 @@
 import "server-only";
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { neonConfig } from "@neondatabase/serverless";
+import ws from "ws";
 import { PrismaClient } from "@/generated/prisma/client";
 import { decrypt, encrypt } from "./crypto";
 
@@ -10,6 +12,10 @@ import { decrypt, encrypt } from "./crypto";
  * OAuth tokens on Account are encrypted on every write and decrypted on every read, so Auth.js
  * (which writes through this client) never stores them in plain text.
  */
+// Neon talks over WebSockets. Node 22+ has a global WebSocket; older Node (and some hosts) don't,
+// and every query then fails. Fall back to the `ws` package there.
+if (typeof globalThis.WebSocket === "undefined") neonConfig.webSocketConstructor = ws;
+
 const TOKEN_FIELDS = ["access_token", "refresh_token", "id_token"] as const;
 
 type Row = Record<string, unknown>;
