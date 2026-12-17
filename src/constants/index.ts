@@ -2,7 +2,7 @@ export const blogs = [
     {
       id: 1,
       title: "What is a Crypto Wallet? A Complete Beginner's Guide to Digital Asset Storage",
-      author: "CryptoVerse Team",
+      author: "AssGuard Team",
       date: "2025-04-05",
       excerpt: "An introduction to crypto wallets and their importance in managing digital assets.",
       content: `

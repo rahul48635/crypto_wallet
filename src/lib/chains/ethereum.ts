@@ -1,10 +1,38 @@
-import { HDNodeWallet, JsonRpcProvider, Wallet, getBytes, hexlify, isAddress } from "ethers";
+import { HDNodeWallet, JsonRpcProvider, Wallet, formatUnits, getBytes, hexlify, isAddress } from "ethers";
 import { NETWORK } from "../../config/network";
-import type { ChainAdapter } from "./types";
+import type { ActivityItem, ChainAdapter, TokenHolding } from "./types";
 
 const provider = new JsonRpcProvider(NETWORK.ETH.rpc, NETWORK.ETH.chainId, {
   staticNetwork: true,
+  // One call per request, so a call the relay refuses never takes a balance lookup down with it.
+  batchMaxCount: 1,
 });
+
+interface AlchemyTransfer {
+  hash: string;
+  from: string;
+  to: string | null;
+  value: number | null;
+  asset: string | null;
+  metadata?: { blockTimestamp?: string };
+}
+
+/** Alchemy's Transfers API, one direction at a time. Needs ALCHEMY_API_KEY on the server. */
+async function transfers(side: "fromAddress" | "toAddress", address: string): Promise<AlchemyTransfer[]> {
+  const result = (await provider.send("alchemy_getAssetTransfers", [
+    {
+      fromBlock: "0x0",
+      toBlock: "latest",
+      [side]: address,
+      category: ["external", "erc20"],
+      withMetadata: true,
+      excludeZeroValue: true,
+      maxCount: "0xf",
+      order: "desc",
+    },
+  ])) as { transfers: AlchemyTransfer[] };
+  return result.transfers ?? [];
+}
 
 const TRANSFER_GAS = 21000n;
 
@@ -66,6 +94,56 @@ export const ethereum: ChainAdapter = {
   },
 
   isValidAddress: (address) => isAddress(address),
+
+  async getActivity(address) {
+    const me = address.toLowerCase();
+    const [sent, received] = await Promise.all([transfers("fromAddress", address), transfers("toAddress", address)]);
+    const seen = new Set<string>();
+    const items: ActivityItem[] = [];
+    for (const t of [...sent, ...received]) {
+      const key = `${t.hash}:${t.asset}:${t.to}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const out = t.from.toLowerCase() === me;
+      const into = t.to?.toLowerCase() === me;
+      items.push({
+        txid: t.hash,
+        direction: out && into ? "self" : out ? "out" : "in",
+        amount: t.value,
+        asset: t.asset ?? "ETH",
+        time: t.metadata?.blockTimestamp ? Date.parse(t.metadata.blockTimestamp) : null,
+        status: "confirmed",
+        counterparty: (out ? t.to : t.from) ?? undefined,
+      });
+    }
+    return items.sort((a, b) => (b.time ?? 0) - (a.time ?? 0)).slice(0, 15);
+  },
+
+  async getTokens(address) {
+    const { tokenBalances } = (await provider.send("alchemy_getTokenBalances", [address, "erc20"])) as {
+      tokenBalances: { contractAddress: string; tokenBalance: string | null }[];
+    };
+    const held = tokenBalances.filter((t) => t.tokenBalance && BigInt(t.tokenBalance) > 0n).slice(0, 12);
+    const holdings = await Promise.all(
+      held.map(async (t): Promise<TokenHolding | null> => {
+        const meta = (await provider.send("alchemy_getTokenMetadata", [t.contractAddress])) as {
+          name: string | null;
+          symbol: string | null;
+          decimals: number | null;
+          logo: string | null;
+        };
+        if (meta.decimals === null || !meta.symbol) return null;
+        return {
+          contract: t.contractAddress,
+          name: meta.name ?? meta.symbol,
+          symbol: meta.symbol,
+          logo: meta.logo,
+          amount: Number(formatUnits(BigInt(t.tokenBalance!), meta.decimals)),
+        };
+      }),
+    );
+    return holdings.filter((h): h is TokenHolding => h !== null);
+  },
   explorerTx: NETWORK.ETH.explorerTx,
   explorerAddress: NETWORK.ETH.explorerAddress,
 };

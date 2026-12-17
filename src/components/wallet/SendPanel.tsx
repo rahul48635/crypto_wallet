@@ -77,45 +77,45 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
         {step === "form" && (
           <motion.div key="form" {...slide} className="space-y-4">
             <label className="block">
-              <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Recipient address</span>
+              <span className="text-xs text-zinc-400">Recipient address</span>
               <input
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
                 placeholder={`${chain.name} address`}
                 spellCheck={false}
                 autoComplete="off"
-                className="mt-1 w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="field mt-1.5 font-mono"
               />
             </label>
 
             <label className="block">
-              <span className="flex justify-between text-sm font-medium text-gray-600 dark:text-gray-300">
+              <span className="flex justify-between text-xs text-zinc-400">
                 Amount
-                <span className="text-gray-400">
+                <span className="text-zinc-500">
                   Balance: {balance === null ? "…" : fmt(balance)}
                 </span>
               </span>
-              <div className="mt-1 flex rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus-within:ring-2 focus-within:ring-indigo-500">
+              <div className="mt-1.5 flex rounded-xl border border-white/10 bg-ink-900 focus-within:border-brass-400/60 focus-within:ring-2 focus-within:ring-brass-400/20">
                 <input
                   value={amountText}
                   onChange={(e) => setAmountText(e.target.value)}
                   placeholder="0.0"
                   inputMode="decimal"
-                  className="flex-1 min-w-0 px-4 py-3 bg-transparent text-lg font-semibold focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono text-lg text-zinc-100 placeholder:text-zinc-700 focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={!maxSendable}
                   onClick={() => maxSendable && setAmountText(toInputString(maxSendable, chain.decimals))}
-                  className="px-3 m-1.5 rounded-lg text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300 disabled:opacity-40"
+                  className="m-1.5 rounded-lg border border-white/10 px-3 text-[11px] font-medium tracking-wide text-zinc-300 hover:bg-white/5 disabled:opacity-40"
                 >
                   MAX
                 </button>
-                <span className="px-4 flex items-center font-semibold text-gray-500">{chain.symbol}</span>
+                <span className="flex items-center px-4 text-sm text-zinc-500">{chain.symbol}</span>
               </div>
             </label>
 
-            <div className="text-sm text-gray-500 dark:text-gray-400 flex justify-between">
+            <div className="flex justify-between text-xs text-zinc-500">
               <span>Estimated network fee</span>
               <span>{fee === null ? "Calculating…" : fmt(fee)}</span>
             </div>
@@ -127,7 +127,7 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="text-sm text-red-600 dark:text-red-400 flex gap-2"
+                  className="flex gap-2 text-xs text-rose-300"
                 >
                   <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> {p}
                 </motion.p>
@@ -138,7 +138,7 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
               whileTap={{ scale: 0.97 }}
               disabled={!canReview}
               onClick={() => setStep("review")}
-              className={`w-full py-3 rounded-xl font-semibold text-white bg-gradient-to-r ${chain.gradient} shadow-lg disabled:opacity-40 disabled:shadow-none`}
+              className="btn-primary w-full py-3"
             >
               Review
             </motion.button>
@@ -147,26 +147,26 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
 
         {(step === "review" || step === "sending") && amount !== null && (
           <motion.div key="review" {...slide} className="space-y-4">
-            <div className="rounded-2xl bg-gray-50 dark:bg-gray-800 p-4 space-y-3 text-sm">
+            <div className="space-y-3 rounded-xl border border-white/[0.06] bg-ink-900 p-4 text-sm">
               <Row label="From" value={shortAddress(account.address, 8)} mono />
               <Row label="To" value={shortAddress(to.trim(), 8)} mono />
               <Row label="Network" value={`${chain.name} ${chain.networkLabel}`} />
               <Row label="Amount" value={fmt(amount)} />
               <Row label="Network fee (max)" value={fee === null ? "—" : fmt(fee)} />
-              <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
+              <div className="border-t border-white/[0.06] pt-3">
                 <Row label="Total" value={fee === null ? fmt(amount) : fmt(amount + fee)} bold />
               </div>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 flex gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+            <p className="flex gap-2 text-xs text-zinc-500">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300/80" />
               Blockchain transfers can&apos;t be reversed. Check the address before you confirm.
             </p>
-            {error && <p className="text-sm text-red-600 dark:text-red-400 break-words">{error}</p>}
+            {error && <p className="break-words text-xs text-rose-300">{error}</p>}
             <div className="flex gap-3">
               <button
                 onClick={() => setStep("form")}
                 disabled={step === "sending"}
-                className="px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 font-semibold flex items-center gap-1 disabled:opacity-40"
+                className="btn-ghost py-3"
               >
                 <ArrowLeft className="w-4 h-4" /> Edit
               </button>
@@ -174,7 +174,7 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
                 whileTap={{ scale: 0.97 }}
                 onClick={submit}
                 disabled={step === "sending"}
-                className={`flex-1 py-3 rounded-xl font-semibold text-white bg-gradient-to-r ${chain.gradient} shadow-lg flex items-center justify-center gap-2 disabled:opacity-70`}
+                className="btn-primary flex-1 py-3"
               >
                 {step === "sending" ? (
                   <>
@@ -192,8 +192,8 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
           <motion.div key="done" {...slide} className="text-center space-y-4 py-2">
             <SuccessCheck />
             <div>
-              <p className="text-lg font-bold">Transaction sent</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-lg font-medium text-zinc-100">Transaction sent</p>
+              <p className="text-sm text-zinc-500">
                 It can take a little while to confirm on {chain.name}.
               </p>
             </div>
@@ -201,11 +201,11 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
               href={chain.explorerTx(result.txid)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="inline-flex items-center gap-1 text-sm text-brass-300 hover:underline"
             >
               View on explorer <ExternalLink className="w-4 h-4" />
             </a>
-            <button onClick={onClose} className="w-full py-3 rounded-xl font-semibold bg-gray-100 dark:bg-gray-800">
+            <button onClick={onClose} className="btn-ghost w-full py-3">
               Done
             </button>
           </motion.div>
@@ -218,8 +218,8 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
 function Row({ label, value, mono, bold }: { label: string; value: string; mono?: boolean; bold?: boolean }) {
   return (
     <div className="flex justify-between gap-4">
-      <span className="text-gray-500 dark:text-gray-400">{label}</span>
-      <span className={`text-right break-all ${mono ? "font-mono" : ""} ${bold ? "font-bold" : "font-medium"}`}>{value}</span>
+      <span className="text-zinc-500">{label}</span>
+      <span className={`text-right break-all ${mono ? "font-mono" : ""} ${bold ? "font-semibold text-zinc-50" : "text-zinc-200"}`}>{value}</span>
     </div>
   );
 }

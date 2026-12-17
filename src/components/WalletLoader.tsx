@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 
 const WalletLoading = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
-    <div className="w-10 h-10 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin" />
+    <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/10 border-t-brass-300" />
   </div>
 );
 

@@ -21,6 +21,28 @@ export interface SendResult {
   fee: bigint;
 }
 
+/** One on-chain transfer touching an address, newest first. */
+export interface ActivityItem {
+  txid: string;
+  direction: "in" | "out" | "self";
+  /** Human-readable amount (already scaled by decimals), or null when the chain doesn't say. */
+  amount: number | null;
+  /** Asset symbol: the chain's coin, or a token symbol for ERC-20 transfers. */
+  asset: string;
+  /** Unix ms, or null while unconfirmed. */
+  time: number | null;
+  status: "confirmed" | "pending" | "failed";
+  counterparty?: string;
+}
+
+export interface TokenHolding {
+  contract: string;
+  name: string;
+  symbol: string;
+  logo: string | null;
+  amount: number;
+}
+
 export interface ChainAdapter {
   id: ChainId;
   name: string;
@@ -37,6 +59,10 @@ export interface ChainAdapter {
   quote(account: DerivedAccount, balance: bigint): Promise<FeeQuote>;
   send(account: DerivedAccount, to: string, amount: bigint): Promise<SendResult>;
   isValidAddress(address: string): boolean;
+  /** Recent transfers for the address, read from the chain. */
+  getActivity(address: string): Promise<ActivityItem[]>;
+  /** Fungible tokens held by the address (Ethereum ERC-20 via Alchemy). */
+  getTokens?(address: string): Promise<TokenHolding[]>;
   explorerTx(txid: string): string;
   explorerAddress(address: string): string;
   faucet?: string;

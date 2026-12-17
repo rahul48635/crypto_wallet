@@ -1,78 +1,106 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Home, X, Wallet, Menu, Copy } from "lucide-react"; // Icons
-import { logo } from "../../assets/icons"; // Logo
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, BookOpen, Home, Menu, Wallet, X } from "lucide-react";
+import { Logo } from "@/components/brand/Logo";
 
-const Navbar = () => {
-  const [isOpen, setIsOpen] = useState(false);
+const links = [
+  { name: "Overview", path: "/", icon: Home },
+  { name: "Wallet", path: "/wallet", icon: Wallet },
+  { name: "Journal", path: "/blogs", icon: BookOpen },
+];
 
-  const navLinks = [
-    { name: "Home", path: "/", icon: <Home size={16} /> },
-    { name: "Wallet", path: "/wallet", icon: <Wallet size={16} /> },
-    { name: "Blogs", path: "/blogs", icon: <Copy size={16} /> },
-  ];
+export default function Navbar() {
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const isActive = (path: string) => (path === "/" ? pathname === "/" : pathname.startsWith(path));
 
   return (
-    <header className="w-full shadow-sm top-0 z-50 bg-white mb-[10vh] transition-all duration-500 ease-in-out">
-      <div className="fixed flex w-full items-center justify-between px-4 py-2 shadow-md bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 text-gray-900 dark:text-gray-50 flex-col transition-all duration-500 ease-in-out">
-        <div className="w-full px-4 flex flex-row items-center justify-between h-16">
-          <Link href="/" className="text-2xl font-bold text-blue-600 flex flex-row items-center gap-2">
-            <Image src={logo} alt="" className="w-16 h-auto" priority />
-            <span>
-              </span>
-              Spell Chain
-          </Link>
+    <header
+      className={`sticky top-0 z-40 w-full border-b transition-colors duration-300 ${
+        scrolled ? "border-white/[0.06] bg-ink-950/80 backdrop-blur-xl" : "border-transparent bg-transparent"
+      }`}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+        <Link href="/" aria-label="AssGuard Wallet home">
+          <Logo />
+        </Link>
 
-          <nav className="hidden md:flex gap-8">
-            {navLinks.map((link) => (
-              <Link
-                key={link.name}
-                href={link.path}
-                className="text-gray-900 dark:text-gray-50 hover:text-blue-600 transition flex flex-row items-center gap-2"
-              >
-                {link.icon}
-                {link.name}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="md:hidden flex flex-col">
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="focus:outline-none"
-              aria-label="Toggle menu"
-            >
-              {isOpen ? (
-                <X size={28} className="transition-transform duration-300 transform rotate-90" />
-              ) : (
-                <Menu size={28} className="transition-transform duration-300 transform rotate-0" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <div
-          className={`md:hidden overflow-hidden transition-all duration-300 ease-in-out ${
-            isOpen ? "max-h-screen opacity-100" : "max-h-0 opacity-0"
-          }`}
-        >
-          {navLinks.map((link) => (
+        <nav className="hidden items-center gap-1 md:flex">
+          {links.map(({ name, path, icon: Icon }) => (
             <Link
-              key={link.name}
-              href={link.path}
-              onClick={() => setIsOpen(false)}
-              className="block py-2 text-gray-900 dark:text-gray-50 hover:text-blue-600 transition"
+              key={path}
+              href={path}
+              className={`relative flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                isActive(path) ? "text-zinc-100" : "text-zinc-500 hover:text-zinc-200"
+              }`}
             >
-              {link.name}
+              {isActive(path) && (
+                <motion.span
+                  layoutId="nav-pill"
+                  className="absolute inset-0 -z-10 rounded-lg bg-white/[0.06]"
+                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                />
+              )}
+              <Icon className="h-3.5 w-3.5" />
+              {name}
             </Link>
           ))}
+        </nav>
+
+        <div className="hidden md:block">
+          <Link href="/wallet" className="btn-primary py-2">
+            Open wallet <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
+
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="rounded-lg p-2 text-zinc-300 hover:bg-white/5 md:hidden"
+          aria-label="Toggle menu"
+          aria-expanded={open}
+        >
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
       </div>
+
+      <AnimatePresence>
+        {open && (
+          <motion.nav
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden border-t border-white/[0.06] bg-ink-950/95 backdrop-blur-xl md:hidden"
+          >
+            <div className="space-y-1 px-5 py-3">
+              {links.map(({ name, path, icon: Icon }) => (
+                <Link
+                  key={path}
+                  href={path}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
+                    isActive(path) ? "bg-white/[0.06] text-zinc-100" : "text-zinc-400"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" /> {name}
+                </Link>
+              ))}
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </header>
   );
-};
-
-export default Navbar;
+}

@@ -67,7 +67,7 @@ export function Modal({
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             onClick={onClose}
             aria-hidden
           />
@@ -75,22 +75,22 @@ export function Modal({
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className="relative w-full sm:max-w-md bg-white dark:bg-gray-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 p-6 max-h-[90vh] overflow-y-auto"
+            className="relative max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-white/10 bg-ink-850 p-6 shadow-2xl sm:max-w-md sm:rounded-2xl"
             initial={{ y: 60, opacity: 0, scale: 0.97 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 40, opacity: 0, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 320, damping: 30 }}
           >
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-xl font-bold">{title}</h3>
+              <h3 className="text-base font-medium text-zinc-100">{title}</h3>
               <motion.button
                 whileHover={{ rotate: 90 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={onClose}
-                className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+                className="rounded-full p-2 text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
                 aria-label="Close"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" />
               </motion.button>
             </div>
             {children}
@@ -111,7 +111,7 @@ export function SuccessCheck() {
         r="24"
         fill="none"
         strokeWidth="3"
-        className="stroke-emerald-500"
+        className="stroke-emerald-300"
         variants={{ hidden: { pathLength: 0 }, show: { pathLength: 1, transition: { duration: 0.5 } } }}
       />
       <motion.path
@@ -120,7 +120,7 @@ export function SuccessCheck() {
         strokeWidth="4"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="stroke-emerald-500"
+        className="stroke-emerald-300"
         variants={{ hidden: { pathLength: 0 }, show: { pathLength: 1, transition: { delay: 0.4, duration: 0.35 } } }}
       />
     </motion.svg>
