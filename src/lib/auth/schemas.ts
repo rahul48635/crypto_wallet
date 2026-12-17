@@ -1,0 +1,30 @@
+import { z } from "zod";
+
+export const WALLET_CHAINS = ["ethereum", "solana"] as const;
+export type WalletChain = (typeof WALLET_CHAINS)[number];
+
+export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address.").max(254);
+
+// bcrypt only reads the first 72 bytes, so longer passwords are refused rather than silently cut.
+export const passwordSchema = z
+  .string()
+  .min(10, "Use at least 10 characters.")
+  .refine((p) => new TextEncoder().encode(p).length <= 72, "Use at most 72 bytes (about 72 characters).");
+
+export const signInSchema = z.object({ email: emailSchema, password: z.string().min(1).max(200) });
+
+export const registerSchema = z.object({
+  name: z.string().trim().max(80).optional(),
+  email: emailSchema,
+  password: passwordSchema,
+});
+
+export const nonceRequestSchema = z.object({
+  chain: z.enum(WALLET_CHAINS),
+  address: z.string().trim().min(26).max(64),
+});
+
+export const walletProofSchema = z.object({
+  nonce: z.string().min(20).max(100),
+  signature: z.string().min(40).max(400),
+});
