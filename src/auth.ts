@@ -1,4 +1,4 @@
-import NextAuth, { type NextAuthConfig } from "next-auth";
+import NextAuth, { CredentialsSignin, type NextAuthConfig } from "next-auth";
 import type { Provider } from "next-auth/providers";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
@@ -6,8 +6,13 @@ import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/server/db";
 import { verifyPassword } from "@/lib/server/password";
-import { consumeChallenge } from "@/lib/server/wallet-proof";
-import { signInSchema, walletProofSchema } from "@/lib/auth/schemas";
+import { claimWallets } from "@/lib/server/wallet-claim";
+import { signInSchema, walletClaimSchema } from "@/lib/auth/schemas";
+
+/** The wallet's addresses are already on two different accounts; reported to the client as `code`. */
+class WalletConflict extends CredentialsSignin {
+  code = "wallet_conflict";
+}
 
 const providers: Provider[] = [
   Credentials({
@@ -26,27 +31,23 @@ const providers: Provider[] = [
   Credentials({
     id: "wallet",
     name: "Browser wallet",
-    credentials: { nonce: {}, signature: {} },
+    // `claim` is JSON: { walletName, proofs: [{ nonce, signature }, ...] }, one proof per chain the wallet holds.
+    credentials: { claim: {} },
     async authorize(raw) {
-      const parsed = walletProofSchema.safeParse(raw);
+      let json: unknown = null;
+      try {
+        json = JSON.parse(String((raw as { claim?: unknown })?.claim ?? ""));
+      } catch {}
+      const parsed = walletClaimSchema.safeParse(json);
       if (!parsed.success) return null;
-      const proof = await consumeChallenge(parsed.data.nonce, parsed.data.signature);
-      if (!proof) return null;
 
-      const prisma = db();
-      const existing = await prisma.walletAddress.findUnique({
-        where: { chain_address: proof },
-        include: { user: true },
-      });
-      if (existing) {
-        await prisma.walletAddress.update({ where: { id: existing.id }, data: { lastUsed: new Date() } });
-        const u = existing.user;
-        return { id: u.id, name: u.name, email: u.email, image: u.image };
+      const result = await claimWallets(parsed.data.proofs, parsed.data.walletName);
+      if (!result.ok) {
+        if (result.code === "conflict") throw new WalletConflict();
+        return null;
       }
-      // First sign-in with this wallet: create an account that owns it.
-      const short = `${proof.address.slice(0, 6)}…${proof.address.slice(-4)}`;
-      const user = await prisma.user.create({ data: { name: short, wallets: { create: proof } } });
-      return { id: user.id, name: user.name, email: user.email, image: user.image };
+      const u = await db().user.findUniqueOrThrow({ where: { id: result.userId } });
+      return { id: u.id, name: u.name, email: u.email, image: u.image };
     },
   }),
 ];

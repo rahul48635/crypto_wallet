@@ -73,13 +73,16 @@ model VerificationToken {
 }
 
 // A browser wallet address (MetaMask, Phantom, ...) that signed in to an account. Public data only.
+// One wallet app can hold several rows, one per chain (e.g. MetaMask's EVM and Solana addresses),
+// all on the same account and grouped by walletName.
 model WalletAddress {
-  id        String   @id @default(cuid())
-  chain     String // "ethereum" | "solana"
-  address   String
-  userId    String
-  createdAt DateTime @default(now())
-  lastUsed  DateTime @default(now())
+  id         String   @id @default(cuid())
+  chain      String // "ethereum" | "solana"
+  address    String
+  walletName String? // "MetaMask", "Phantom", ... as the wallet names itself
+  userId     String
+  createdAt  DateTime @default(now())
+  lastUsed   DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

@@ -3,11 +3,15 @@
 import { useEffect, useState } from "react";
 import { watchEvmWallets } from "./evm";
 import { watchSolanaWallets } from "./solana";
-import type { BrowserWallet, WalletDeepLink } from "./types";
+import { groupWallets } from "./group";
+import type { BrowserWallet, WalletDeepLink, WalletGroup } from "./types";
 
-export type { BrowserWallet, WalletDeepLink } from "./types";
+export type { BrowserWallet, WalletDeepLink, WalletGroup } from "./types";
 
-/** Every wallet this browser exposes, kept up to date as extensions announce themselves. */
+/**
+ * Every wallet app this browser exposes, one entry per app (MetaMask, Phantom, ...) with all the
+ * chains it supports, kept up to date as extensions announce themselves.
+ */
 export function useBrowserWallets() {
   const [evm, setEvm] = useState<BrowserWallet[]>([]);
   const [sol, setSol] = useState<BrowserWallet[]>([]);
@@ -24,7 +28,7 @@ export function useBrowserWallets() {
     };
   }, []);
 
-  return { wallets: [...evm, ...sol], ready };
+  return { wallets: groupWallets([...evm, ...sol]), ready };
 }
 
 /**
@@ -46,16 +50,36 @@ export function isMobileBrowser(): boolean {
   return typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
 
-/** Runs the challenge/sign round trip and returns the proof the server expects. */
-export async function proveWallet(wallet: BrowserWallet): Promise<{ nonce: string; signature: string; address: string }> {
-  const address = await wallet.connect();
+export type WalletProof = { nonce: string; signature: string; chain: BrowserWallet["chain"]; address: string };
+
+async function proveChain(c: BrowserWallet): Promise<WalletProof> {
+  const address = await c.connect();
   const res = await fetch("/api/auth/wallet/nonce", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chain: wallet.chain, address }),
+    body: JSON.stringify({ chain: c.chain, address }),
   });
   const body = await res.json();
   if (!res.ok) throw new Error(body.error ?? "Couldn't start wallet sign-in.");
-  const signature = await wallet.signMessage(address, body.message);
-  return { nonce: body.nonce, signature, address };
+  const signature = await c.signMessage(address, body.message);
+  return { nonce: body.nonce, signature, chain: c.chain, address };
+}
+
+/**
+ * Connects one wallet app and proves every chain address it holds, one after the other
+ * (the wallet asks once per chain). A chain the user declines is skipped; the call only fails
+ * if no chain could be proven.
+ */
+export async function proveWalletGroup(group: WalletGroup): Promise<{ proofs: WalletProof[]; skipped: { chain: string; reason: string }[] }> {
+  const proofs: WalletProof[] = [];
+  const skipped: { chain: string; reason: string }[] = [];
+  for (const c of group.connectors) {
+    try {
+      proofs.push(await proveChain(c));
+    } catch (e) {
+      skipped.push({ chain: c.chain, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  if (proofs.length === 0) throw new Error(skipped[0]?.reason ?? "The wallet didn't respond.");
+  return { proofs, skipped };
 }

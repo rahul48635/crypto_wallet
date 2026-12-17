@@ -18,7 +18,7 @@ export default async function AccountPage() {
       email: true,
       createdAt: true,
       accounts: { select: { provider: true } },
-      wallets: { select: { id: true, chain: true, address: true, lastUsed: true }, orderBy: { createdAt: "asc" } },
+      wallets: { select: { id: true, chain: true, address: true, walletName: true, lastUsed: true }, orderBy: { createdAt: "asc" } },
     },
   });
   if (!user) redirect("/signin");
