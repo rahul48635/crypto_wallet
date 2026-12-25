@@ -9,6 +9,8 @@ import {
 import { derivePath } from "ed25519-hd-key";
 import { bytesToHex } from "./bytes";
 import { NETWORK, IS_TESTNET } from "../../config/network";
+import { formatAmount } from "../format";
+import { tooMuch } from "../send-errors";
 import type { ActivityItem, ChainAdapter, DerivedAccount } from "./types";
 
 const connection = new Connection(NETWORK.SOL.rpc, "confirmed");
@@ -52,20 +54,53 @@ export const solana: ChainAdapter = {
     return { fee, maxSendable: balance > fee ? balance - fee : 0n };
   },
 
-  async send(account, to, amount) {
+  async prepare(account, to, amount) {
     const from = keypairOf(account);
-    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
-    const tx = new Transaction({ feePayer: from.publicKey, blockhash, lastValidBlockHeight }).add(
-      SystemProgram.transfer({
-        fromPubkey: from.publicKey,
-        toPubkey: new PublicKey(to),
-        lamports: amount,
-      }),
-    );
-    const fee = BigInt((await connection.getFeeForMessage(tx.compileMessage())).value ?? 5000);
-    tx.sign(from);
-    const txid = await connection.sendRawTransaction(tx.serialize());
-    return { txid, fee };
+    const recipient = new PublicKey(to);
+    const fee = SIGNATURE_FEE;
+    const [balance, recipientBalance, rent] = await Promise.all([
+      connection.getBalance(from.publicKey).then(BigInt),
+      connection.getBalance(recipient).then(BigInt),
+      connection.getMinimumBalanceForRentExemption(0).then(BigInt),
+    ]);
+    const left = balance - amount - fee;
+    if (left < 0n) throw tooMuch(balance - fee, solana);
+
+    // Solana rejects transfers that leave either account above zero but under the rent minimum.
+    const min = `${formatAmount(rent, 9, 9)} SOL`;
+    if (recipientBalance + amount < rent) {
+      throw new Error(
+        `This address holds less than Solana's ${min} minimum, so send at least ${formatAmount(rent - recipientBalance, 9, 9)} SOL.`,
+      );
+    }
+    if (left > 0n && left < rent && !recipient.equals(from.publicKey)) {
+      const partial = balance - fee - rent;
+      throw new Error(
+        `Solana accounts must keep at least ${min} or be emptied. ${
+          partial > 0n ? `Send up to ${formatAmount(partial, 9, 9)} SOL, or tap MAX to send everything.` : "Tap MAX to send everything."
+        }`,
+      );
+    }
+
+    return {
+      fee,
+      async submit() {
+        const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+        const tx = new Transaction({ feePayer: from.publicKey, blockhash, lastValidBlockHeight }).add(
+          SystemProgram.transfer({ fromPubkey: from.publicKey, toPubkey: recipient, lamports: amount }),
+        );
+        tx.sign(from);
+        return { txid: await connection.sendRawTransaction(tx.serialize()), fee };
+      },
+    };
+  },
+
+  async getStatus(txid) {
+    const { value } = await connection.getSignatureStatuses([txid]);
+    const status = value[0];
+    if (!status) return "pending";
+    if (status.err) return "failed";
+    return status.confirmationStatus === "processed" ? "pending" : "confirmed";
   },
 
   isValidAddress(address) {

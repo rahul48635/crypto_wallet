@@ -21,6 +21,17 @@ export interface SendResult {
   fee: bigint;
 }
 
+/** A transfer that has been checked against the network and is ready to sign. */
+export interface PreparedSend {
+  /** Network fee for this exact transfer, the most it can cost. */
+  fee: bigint;
+  /** Signs and broadcasts it. */
+  submit(): Promise<SendResult>;
+}
+
+/** What the network did with a broadcast transaction. A failed one still pays its fee. */
+export type TxStatus = "pending" | "confirmed" | "failed";
+
 /** One on-chain transfer touching an address, newest first. */
 export interface ActivityItem {
   txid: string;
@@ -57,7 +68,9 @@ export interface ChainAdapter {
   derive(seed: Uint8Array, index: number): DerivedAccount;
   getBalance(address: string): Promise<bigint>;
   quote(account: DerivedAccount, balance: bigint): Promise<FeeQuote>;
-  send(account: DerivedAccount, to: string, amount: bigint): Promise<SendResult>;
+  /** Checks one specific transfer and prices it. Throws a user-readable message if it can't go through. */
+  prepare(account: DerivedAccount, to: string, amount: bigint): Promise<PreparedSend>;
+  getStatus(txid: string): Promise<TxStatus>;
   isValidAddress(address: string): boolean;
   /** Recent transfers for the address, read from the chain. */
   getActivity(address: string): Promise<ActivityItem[]>;

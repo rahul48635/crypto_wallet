@@ -10,7 +10,9 @@ export function formatAmount(value: bigint, decimals: number, maxDecimals = 6): 
 
 /** Human string → base units. Returns null for anything that isn't a valid positive amount. */
 export function parseAmount(input: string, decimals: number): bigint | null {
-  const clean = input.trim().replace(/,/g, "");
+  let clean = input.trim();
+  // Commas only as thousands separators ("1,250.5"). "0,5" must not quietly become 5.
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(clean)) clean = clean.replace(/,/g, "");
   if (!/^\d*\.?\d+$|^\d+\.$/.test(clean)) return null;
   const [, fraction = ""] = clean.split(".");
   if (fraction.length > decimals) return null;
