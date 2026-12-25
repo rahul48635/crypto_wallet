@@ -11,7 +11,7 @@ A self-custody browser wallet for **Solana, Ethereum and Bitcoin** from a single
   | Ethereum | `m/44'/60'/0'/0/{i}` | MetaMask |
   | Bitcoin | `m/84'/{0 or 1}'/0'/0/{i}` (native SegWit) | Most modern BTC wallets |
 - **Available balance.** Live balance for each account, refreshed every 20 seconds.
-- **Send.** Address and amount checks, a MAX button that leaves enough for the fee, a review step and an explorer link once it's sent.
+- **Send.** Address and amount checks, a MAX button that leaves enough for the fee, a check of the exact transfer against the network before you review it, and the real on-chain outcome (confirmed or failed) with an explorer link.
 - **Receive.** QR code, copy button, and test-coin faucet links (plus a one-tap Solana devnet airdrop).
 - **Spending balance.** What you can actually spend after the network fee, what's held back for fees, and what you've sent in the last 30 days.
 - **Activity.** Real transaction history per account: Alchemy's Transfers API for Ethereum (ETH and ERC-20), Alchemy's Solana RPC for Solana, mempool.space for Bitcoin.

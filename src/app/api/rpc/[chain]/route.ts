@@ -21,6 +21,7 @@ const ALLOWED: Record<RpcChain, Set<string>> = {
     "eth_feeHistory",
     "eth_estimateGas",
     "eth_call",
+    "eth_getCode",
     "eth_sendRawTransaction",
     "eth_getTransactionByHash",
     "eth_getTransactionReceipt",

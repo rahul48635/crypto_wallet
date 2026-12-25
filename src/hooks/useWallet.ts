@@ -1,9 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mnemonicToSeed } from "bip39";
-import { CHAINS, type ChainId, type DerivedAccount, type FeeQuote } from "../lib/chains";
-import { loadSpending, recordSpend, type SpendRecord } from "../lib/spending";
+import { CHAINS, type ChainId, type DerivedAccount, type FeeQuote, type PreparedSend, type TxStatus } from "../lib/chains";
+import { loadSpending, markSpendFailed, recordSpend, type SpendRecord } from "../lib/spending";
 
 const REFRESH_MS = 20_000;
+const STATUS_POLL_MS = 2_000;
+const STATUS_WAIT_MS = 90_000;
+
+/** Polls until the network confirms or rejects a transaction, or gives up as "pending". */
+async function waitForStatus(chain: ChainId, txid: string): Promise<TxStatus> {
+  const deadline = Date.now() + STATUS_WAIT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, STATUS_POLL_MS));
+    // A failed lookup says nothing about the transaction, so keep asking.
+    const status = await CHAINS[chain].getStatus(txid).catch((): TxStatus => "pending");
+    if (status !== "pending") return status;
+  }
+  return "pending";
+}
+
+export interface SentTransfer {
+  txid: string;
+  /** Resolves with the on-chain outcome; "pending" if it's still open after the wait. */
+  settled: Promise<TxStatus>;
+}
 
 /** BIP39 seed for the current phrase (PBKDF2 runs async so the UI doesn't freeze). */
 export function useSeed(mnemonic: string) {
@@ -85,7 +105,7 @@ export function useAccountState(account: DerivedAccount | null) {
         const q = await adapter.quote(account, bal);
         if (stillCurrent()) setQuote(q);
       } catch {
-        if (stillCurrent()) setQuote(null);
+        // Keep the last quote: a missed fee lookup shouldn't block sending.
       }
     } catch (e) {
       if (!stillCurrent()) return;
@@ -106,26 +126,35 @@ export function useAccountState(account: DerivedAccount | null) {
     return () => clearInterval(timer);
   }, [account, refresh]);
 
-  const send = useCallback(
+  const prepareSend = useCallback(
     async (to: string, amount: bigint) => {
       if (!account) throw new Error("No account selected");
-      const result = await CHAINS[account.chain].send(account, to, amount);
-      setSpending(
-        recordSpend(account.address, {
-          chain: account.chain,
-          txid: result.txid,
-          to,
-          amount: amount.toString(),
-          fee: result.fee.toString(),
-          time: Date.now(),
-        }),
-      );
-      // Give the network a moment, then pick up the new balance.
+      return CHAINS[account.chain].prepare(account, to, amount);
+    },
+    [account],
+  );
+
+  const send = useCallback(
+    async (to: string, amount: bigint, prepared: PreparedSend): Promise<SentTransfer> => {
+      if (!account) throw new Error("No account selected");
+      const { chain, address } = account;
+      // The user may have switched accounts while this was in flight.
+      const show = (records: SpendRecord[]) => {
+        if (current.current === account) setSpending(records);
+      };
+      const { txid, fee } = await prepared.submit();
+      show(recordSpend(address, { chain, txid, to, amount: amount.toString(), fee: fee.toString(), time: Date.now() }));
+      const settled = waitForStatus(chain, txid).then((status) => {
+        if (status === "failed") show(markSpendFailed(chain, address, txid));
+        refresh();
+        return status;
+      });
+      // Bitcoin takes minutes to confirm, but the balance changes as soon as it's broadcast.
       setTimeout(refresh, 4000);
-      return result;
+      return { txid, settled };
     },
     [account, refresh],
   );
 
-  return { balance, quote, status, error, spending, refresh, send };
+  return { balance, quote, status, error, spending, refresh, prepareSend, send };
 }

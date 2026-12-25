@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowLeft, ExternalLink, Loader2 } from "lucide-react";
-import type { ChainAdapter, DerivedAccount, FeeQuote, SendResult } from "../../lib/chains";
+import { AlertTriangle, ArrowLeft, ExternalLink, Loader2, XCircle } from "lucide-react";
+import type { ChainAdapter, DerivedAccount, FeeQuote, PreparedSend, TxStatus } from "../../lib/chains";
 import { formatAmount, parseAmount, shortAddress, toInputString } from "../../lib/format";
+import { sendErrorMessage } from "../../lib/send-errors";
+import type { SentTransfer } from "../../hooks/useWallet";
 import { SuccessCheck } from "./ui";
 
-type Step = "form" | "review" | "sending" | "done";
+type Step = "form" | "checking" | "review" | "sending" | "done";
 
 interface Props {
   chain: ChainAdapter;
   account: DerivedAccount;
   balance: bigint | null;
   quote: FeeQuote | null;
-  onSend: (to: string, amount: bigint) => Promise<SendResult>;
+  /** Checks this exact transfer with the network. Throws a readable message if it can't go through. */
+  onPrepare: (to: string, amount: bigint) => Promise<PreparedSend>;
+  onSend: (to: string, amount: bigint, prepared: PreparedSend) => Promise<SentTransfer>;
   onClose: () => void;
 }
 
@@ -23,12 +27,24 @@ const slide = {
   transition: { type: "spring" as const, stiffness: 300, damping: 30 },
 };
 
-export function SendPanel({ chain, account, balance, quote, onSend, onClose }: Props) {
+const OUTCOME: Record<TxStatus | "waiting", { title: string; detail: (chain: string) => string }> = {
+  waiting: { title: "Transaction sent", detail: (chain) => `Waiting for ${chain} to confirm it…` },
+  pending: { title: "Transaction sent", detail: (chain) => `${chain} hasn't confirmed it yet. Follow it on the explorer.` },
+  confirmed: { title: "Transaction confirmed", detail: (chain) => `It went through on ${chain}.` },
+  failed: { title: "Transaction failed", detail: (chain) => `${chain} rejected it. The amount stayed in your wallet; only the fee was spent.` },
+};
+
+/** Ethereum and Bitcoin addresses can be written in more than one letter case. */
+const sameAddress = (to: string, { chain, address }: DerivedAccount) =>
+  chain === "SOL" ? to === address : to.toLowerCase() === address.toLowerCase();
+
+export function SendPanel({ chain, account, balance, quote, onPrepare, onSend, onClose }: Props) {
   const [step, setStep] = useState<Step>("form");
   const [to, setTo] = useState("");
   const [amountText, setAmountText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<SendResult | null>(null);
+  const [prepared, setPrepared] = useState<PreparedSend | null>(null);
+  const [sent, setSent] = useState<{ txid: string; status: TxStatus | "waiting" } | null>(null);
 
   // Switching chain or account mid-flow starts over.
   useEffect(() => {
@@ -36,35 +52,57 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
     setTo("");
     setAmountText("");
     setError(null);
-    setResult(null);
+    setPrepared(null);
+    setSent(null);
   }, [account.address]);
 
   const amount = useMemo(() => parseAmount(amountText, chain.decimals), [amountText, chain.decimals]);
-  const fee = quote?.fee ?? null;
+  const fee = prepared?.fee ?? quote?.fee ?? null;
   const maxSendable = quote?.maxSendable ?? null;
 
   const problems = useMemo(() => {
     const list: string[] = [];
     const trimmed = to.trim();
     if (trimmed && !chain.isValidAddress(trimmed)) list.push(`That isn't a valid ${chain.name} ${chain.networkLabel} address.`);
-    if (trimmed && trimmed === account.address) list.push("That's this wallet's own address.");
-    if (amountText && amount === null) list.push(`Enter an amount with at most ${chain.decimals} decimal places.`);
+    if (trimmed && sameAddress(trimmed, account)) list.push("That's this wallet's own address.");
+    if (amountText && amount === null) list.push(`Enter an amount like 0.5, with at most ${chain.decimals} decimal places.`);
     if (amount !== null && maxSendable !== null && amount > maxSendable)
       list.push(`Amount plus network fee is more than your balance. You can send up to ${formatAmount(maxSendable, chain.decimals, chain.decimals)} ${chain.symbol}.`);
     return list;
-  }, [to, amountText, amount, maxSendable, chain, account.address]);
+  }, [to, amountText, amount, maxSendable, chain, account]);
 
-  const canReview = to.trim() !== "" && amount !== null && problems.length === 0 && quote !== null;
+  const canReview = to.trim() !== "" && amount !== null && problems.length === 0 && balance !== null;
+
+  const edit = (apply: () => void) => {
+    apply();
+    setError(null);
+    setPrepared(null);
+  };
+
+  const review = async () => {
+    if (amount === null) return;
+    setStep("checking");
+    setError(null);
+    try {
+      setPrepared(await onPrepare(to.trim(), amount));
+      setStep("review");
+    } catch (e) {
+      setError(sendErrorMessage(e));
+      setStep("form");
+    }
+  };
 
   const submit = async () => {
-    if (amount === null) return;
+    if (amount === null || prepared === null) return;
     setStep("sending");
     setError(null);
     try {
-      setResult(await onSend(to.trim(), amount));
+      const { txid, settled } = await onSend(to.trim(), amount, prepared);
+      setSent({ txid, status: "waiting" });
       setStep("done");
+      settled.then((status) => setSent((s) => (s?.txid === txid ? { txid, status } : s)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The transaction failed");
+      setError(sendErrorMessage(e, true));
       setStep("review");
     }
   };
@@ -74,13 +112,14 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
   return (
     <div className="relative overflow-hidden">
       <AnimatePresence mode="wait" initial={false}>
-        {step === "form" && (
+        {(step === "form" || step === "checking") && (
           <motion.div key="form" {...slide} className="space-y-4">
             <label className="block">
               <span className="text-xs text-zinc-400">Recipient address</span>
               <input
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={(e) => edit(() => setTo(e.target.value))}
+                disabled={step === "checking"}
                 placeholder={`${chain.name} address`}
                 spellCheck={false}
                 autoComplete="off"
@@ -98,15 +137,16 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
               <div className="mt-1.5 flex rounded-xl border border-white/10 bg-ink-900 focus-within:border-brass-400/60 focus-within:ring-2 focus-within:ring-brass-400/20">
                 <input
                   value={amountText}
-                  onChange={(e) => setAmountText(e.target.value)}
+                  onChange={(e) => edit(() => setAmountText(e.target.value))}
+                  disabled={step === "checking"}
                   placeholder="0.0"
                   inputMode="decimal"
                   className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono text-lg text-zinc-100 placeholder:text-zinc-700 focus:outline-none"
                 />
                 <button
                   type="button"
-                  disabled={!maxSendable}
-                  onClick={() => maxSendable && setAmountText(toInputString(maxSendable, chain.decimals))}
+                  disabled={!maxSendable || step === "checking"}
+                  onClick={() => maxSendable && edit(() => setAmountText(toInputString(maxSendable, chain.decimals)))}
                   className="m-1.5 rounded-lg border border-white/10 px-3 text-[11px] font-medium tracking-wide text-zinc-300 hover:bg-white/5 disabled:opacity-40"
                 >
                   MAX
@@ -121,7 +161,7 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
             </div>
 
             <AnimatePresence>
-              {problems.map((p) => (
+              {[...problems, ...(error ? [error] : [])].map((p) => (
                 <motion.p
                   key={p}
                   initial={{ opacity: 0, height: 0 }}
@@ -136,11 +176,17 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
 
             <motion.button
               whileTap={{ scale: 0.97 }}
-              disabled={!canReview}
-              onClick={() => setStep("review")}
+              disabled={!canReview || step === "checking"}
+              onClick={review}
               className="btn-primary w-full py-3"
             >
-              Review
+              {step === "checking" ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" /> Checking…
+                </>
+              ) : (
+                "Review"
+              )}
             </motion.button>
           </motion.div>
         )}
@@ -164,7 +210,7 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
             {error && <p className="break-words text-xs text-rose-300">{error}</p>}
             <div className="flex gap-3">
               <button
-                onClick={() => setStep("form")}
+                onClick={() => edit(() => setStep("form"))}
                 disabled={step === "sending"}
                 className="btn-ghost py-3"
               >
@@ -188,17 +234,22 @@ export function SendPanel({ chain, account, balance, quote, onSend, onClose }: P
           </motion.div>
         )}
 
-        {step === "done" && result && (
+        {step === "done" && sent && (
           <motion.div key="done" {...slide} className="text-center space-y-4 py-2">
-            <SuccessCheck />
-            <div>
-              <p className="text-lg font-medium text-zinc-100">Transaction sent</p>
-              <p className="text-sm text-zinc-500">
-                It can take a little while to confirm on {chain.name}.
+            {sent.status === "failed" ? (
+              <XCircle className="mx-auto h-20 w-20 text-rose-300" strokeWidth={1.25} />
+            ) : (
+              <SuccessCheck />
+            )}
+            <div role="status">
+              <p className="text-lg font-medium text-zinc-100">{OUTCOME[sent.status].title}</p>
+              <p className="flex items-center justify-center gap-2 text-sm text-zinc-500">
+                {sent.status === "waiting" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {OUTCOME[sent.status].detail(chain.name)}
               </p>
             </div>
             <a
-              href={chain.explorerTx(result.txid)}
+              href={chain.explorerTx(sent.txid)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-sm text-brass-300 hover:underline"

@@ -1,5 +1,6 @@
-import { HDNodeWallet, JsonRpcProvider, Wallet, formatUnits, getBytes, hexlify, isAddress } from "ethers";
+import { HDNodeWallet, JsonRpcProvider, Wallet, formatUnits, getBytes, hexlify, isAddress, isError } from "ethers";
 import { NETWORK } from "../../config/network";
+import { tooMuch } from "../send-errors";
 import type { ActivityItem, ChainAdapter, TokenHolding } from "./types";
 
 const provider = new JsonRpcProvider(NETWORK.ETH.rpc, NETWORK.ETH.chainId, {
@@ -36,12 +37,17 @@ async function transfers(side: "fromAddress" | "toAddress", address: string): Pr
 
 const TRANSFER_GAS = 21000n;
 
-/** EIP-1559 fee fields, with a fallback for RPCs that only return gasPrice. */
-async function feeFields() {
-  const data = await provider.getFeeData();
-  const maxFeePerGas = data.maxFeePerGas ?? data.gasPrice ?? 0n;
-  const maxPriorityFeePerGas = data.maxPriorityFeePerGas ?? 0n;
-  return { maxFeePerGas, maxPriorityFeePerGas };
+/** Contracts run code when they receive ETH, so the plain-transfer gas limit makes them fail on-chain. */
+async function contractGas(from: string, to: string, value: bigint): Promise<bigint> {
+  try {
+    const estimate = await provider.estimateGas({ from, to, value });
+    return (estimate * 12n) / 10n;
+  } catch (e) {
+    if (isError(e, "CALL_EXCEPTION")) {
+      throw new Error("This address is a smart contract that doesn't accept ETH transfers. Nothing was sent.");
+    }
+    throw e;
+  }
 }
 
 export const ethereum: ChainAdapter = {
@@ -73,27 +79,54 @@ export const ethereum: ChainAdapter = {
   },
 
   async quote(_account, balance) {
-    const { maxFeePerGas } = await feeFields();
+    const data = await provider.getFeeData();
+    const maxFeePerGas = data.maxFeePerGas ?? data.gasPrice ?? 0n;
     // Worst-case fee: the max fee is reserved, unused gas is refunded on-chain.
     const fee = maxFeePerGas * TRANSFER_GAS;
     return { fee, maxSendable: balance > fee ? balance - fee : 0n };
   },
 
-  async send(account, to, amount) {
-    const signer = new Wallet(hexlify(account.secret), provider);
-    const { maxFeePerGas, maxPriorityFeePerGas } = await feeFields();
-    // Pin the fee fields so a "Max" send matches the quote shown to the user.
-    const tx = await signer.sendTransaction({
-      to,
-      value: amount,
-      gasLimit: TRANSFER_GAS,
-      maxFeePerGas,
-      maxPriorityFeePerGas,
-    });
-    return { txid: tx.hash, fee: maxFeePerGas * TRANSFER_GAS };
+  async prepare(account, to, amount) {
+    const [balance, code, fees] = await Promise.all([
+      provider.getBalance(account.address),
+      provider.getCode(to),
+      provider.getFeeData(),
+    ]);
+    const gasLimit = code === "0x" ? TRANSFER_GAS : await contractGas(account.address, to, amount);
+    const gasPrice = fees.gasPrice ?? 0n;
+    let maxFeePerGas = fees.maxFeePerGas ?? gasPrice;
+
+    // The usual max fee leaves headroom for the base fee to double. When the balance can't
+    // cover that (a "Max" send after fees moved), use what's left as long as it pays today's price.
+    const affordable = balance > amount ? (balance - amount) / gasLimit : 0n;
+    if (maxFeePerGas > affordable) {
+      if (affordable === 0n || affordable < gasPrice) {
+        throw tooMuch(balance - maxFeePerGas * gasLimit, ethereum);
+      }
+      maxFeePerGas = affordable;
+    }
+    const tip = fees.maxPriorityFeePerGas ?? 0n;
+    const maxPriorityFeePerGas = tip < maxFeePerGas ? tip : maxFeePerGas;
+    const fee = maxFeePerGas * gasLimit;
+
+    return {
+      fee,
+      async submit() {
+        const signer = new Wallet(hexlify(account.secret), provider);
+        const tx = await signer.sendTransaction({ to, value: amount, gasLimit, maxFeePerGas, maxPriorityFeePerGas });
+        return { txid: tx.hash, fee };
+      },
+    };
   },
 
-  isValidAddress: (address) => isAddress(address),
+  async getStatus(txid) {
+    const receipt = await provider.getTransactionReceipt(txid);
+    if (!receipt) return "pending";
+    return receipt.status === 0 ? "failed" : "confirmed";
+  },
+
+  // ethers also accepts addresses without 0x, but then tries to look them up as ENS names on send.
+  isValidAddress: (address) => address.startsWith("0x") && isAddress(address),
 
   async getActivity(address) {
     const me = address.toLowerCase();

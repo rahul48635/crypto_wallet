@@ -25,7 +25,7 @@ export const CryptoLayout = () => {
   const { mnemonic } = useMnemonic();
   const seed = useSeed(mnemonic);
   const { accounts, account, addAccount, selectAccount } = useAccounts(seed, chainId);
-  const { balance, quote, status, error, spending, refresh, send } = useAccountState(account);
+  const { balance, quote, status, error, spending, refresh, prepareSend, send } = useAccountState(account);
   const activity = useActivity(account);
   const tokens = useTokens(account);
   const { data: prices } = usePrices();
@@ -108,10 +108,12 @@ export const CryptoLayout = () => {
             account={account}
             balance={balance}
             quote={quote}
-            onSend={async (to, amount) => {
-              const result = await send(to, amount);
+            onPrepare={prepareSend}
+            onSend={async (to, amount, prepared) => {
+              const sent = await send(to, amount, prepared);
               setTimeout(activity.refresh, 5000);
-              return result;
+              sent.settled.then(activity.refresh);
+              return sent;
             }}
             onClose={() => setPanel(null)}
           />

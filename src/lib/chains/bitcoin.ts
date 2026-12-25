@@ -1,6 +1,8 @@
 import { HDKey } from "@scure/bip32";
 import * as btc from "@scure/btc-signer";
 import { IS_TESTNET, NETWORK } from "../../config/network";
+import { formatAmount } from "../format";
+import { tooMuch } from "../send-errors";
 import type { ActivityItem, ChainAdapter, DerivedAccount } from "./types";
 
 const BTC_NET = IS_TESTNET ? btc.TEST_NETWORK : btc.NETWORK;
@@ -87,8 +89,8 @@ export const bitcoin: ChainAdapter = {
     return { fee, maxSendable: max > DUST_LIMIT ? max : 0n };
   },
 
-  async send(account, to, amount) {
-    if (amount < DUST_LIMIT) throw new Error(`Minimum send is ${DUST_LIMIT} sats`);
+  async prepare(account, to, amount) {
+    if (amount < DUST_LIMIT) throw new Error(`The smallest Bitcoin send is ${formatAmount(DUST_LIMIT, 8, 8)} BTC.`);
     const [utxos, rate] = await Promise.all([getUtxos(account.address), feeRate()]);
 
     // Largest-first coin selection.
@@ -104,7 +106,7 @@ export const bitcoin: ChainAdapter = {
       if (total >= amount + fee) break;
     }
     if (total < amount + feeFor(selected.length, 1, rate)) {
-      throw new Error("Insufficient balance to cover amount plus network fee");
+      throw tooMuch(total - feeFor(selected.length, 1, rate), bitcoin);
     }
     change = total - amount - fee;
     if (change < DUST_LIMIT) {
@@ -127,8 +129,18 @@ export const bitcoin: ChainAdapter = {
     tx.sign(keyOf(account));
     tx.finalize();
 
-    const txid = await api<string>("/tx", { method: "POST", body: tx.hex });
-    return { txid: String(txid).trim(), fee };
+    return {
+      fee,
+      async submit() {
+        const txid = await api<string>("/tx", { method: "POST", body: tx.hex });
+        return { txid: String(txid).trim(), fee };
+      },
+    };
+  },
+
+  async getStatus(txid) {
+    const { confirmed } = await api<{ confirmed: boolean }>(`/tx/${txid}/status`);
+    return confirmed ? "confirmed" : "pending";
   },
 
   isValidAddress(address) {
